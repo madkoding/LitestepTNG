@@ -870,7 +870,16 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
   updated" notice used to clear the tile's picture and load nothing (`Tile::UpdateIcon`
   was a stub), so the pictures vanished one by one and only the captions stayed; it now
   reloads the picture and keeps the old one until the new one arrives (`ReloadThumbnail`,
-  `ItemLoaded` for an existing tile). Reproduce without touching files:
+  `ItemLoaded` for an existing tile). **The group cancels its pending loads when it is
+  destroyed** (`mPendingLoads`, `nCore::CancelLoad`): Core keeps a pointer to the requester per
+  request and called a destroyed group back when a load finished during a recycle. A display
+  change (any Windows display-config change recycles LiteStep) made it crash twice on
+  2026-11-28: `BEX64`, execution in the heap from `Core.dll`'s `LoadCompleted` path, found by
+  reading `%LOCALAPPDATA%\CrashDumps\litestep.exe.<pid>.dmp` (module list, exception record,
+  stack scan; `capstone` + `pefile` disassembly of `Core.dll`, since Release builds have no
+  PDB). Core now also erases completed requests (the map only grew) and gives the load thread
+  its own reference to the abort flag (a cancel freed it while the thread read it).
+  Reproduce without touching files:
   `SHChangeNotify(SHCNE_UPDATEITEM, SHCNF_PATHW, <path>)` and `SHCNE_ASSOCCHANGED`. The module
   crashed on load before: `TileGroup::mWorkingFolder` was not initialised and `SetFolder`
   released it. **A module that faults in `initModuleW` is unloaded but its windows remain,

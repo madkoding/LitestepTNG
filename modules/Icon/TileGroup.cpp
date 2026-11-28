@@ -108,6 +108,13 @@ TileGroup::TileGroup(LPCTSTR prefix)
 /// Destructor
 /// </summary>
 TileGroup::~TileGroup() {
+  // Loads still running would answer a group that is gone (Core calls it back): cancel them.
+  // A recycle (also the one a display change triggers) destroys the group while the desktop
+  // folder's icons are still loading.
+  for (UINT64 id : mPendingLoads) {
+    nCore::CancelLoad(id);
+  }
+  mPendingLoads.clear();
   if (mDropTargetRegistered) {
     RevokeDragDrop(mWindow->GetWindowHandle());
   }
@@ -261,7 +268,7 @@ void TileGroup::SetFolder(LPWSTR folder) {
   request.blackList = mHiddenItems;
   request.folder = mWorkingFolder;
   request.targetIconWidth = int(mTileSettings.mIconSize * mWindow->GetScale() + 0.5f);  // screen pixels
-  nCore::LoadFolder(request, this);
+  mPendingLoads.insert(nCore::LoadFolder(request, this));
 
   SHChangeNotifyEntry watchEntries[] = { { idList, FALSE } };
   mChangeNotifyUID = SHChangeNotifyRegister(
@@ -277,6 +284,7 @@ void TileGroup::SetFolder(LPWSTR folder) {
 
 
 LPARAM TileGroup::FolderLoaded(UINT64 id, LoadFolderResponse *response) {
+  mPendingLoads.erase(id);
   Window::UpdateLock lock(mWindow);
   // Icons the user has put somewhere go first, so that the others, which take the
   // first free slot, do not sit down in one of theirs.
@@ -295,6 +303,7 @@ LPARAM TileGroup::FolderLoaded(UINT64 id, LoadFolderResponse *response) {
 
 
 LPARAM TileGroup::ItemLoaded(UINT64 id, LoadItemResponse *item) {
+  mPendingLoads.erase(id);
   // A tile that is already there asked for its picture again.
   if (Tile *existing = FindIcon(item->id)) {
     existing->SetThumbnail(item->thumbnail);
@@ -440,7 +449,7 @@ void TileGroup::AddIcon(PCITEMID_CHILD pidl) {
   request.folder = mWorkingFolder;
   request.targetIconWidth = int(mTileSettings.mIconSize * mWindow->GetScale() + 0.5f);  // screen pixels
     request.id = static_cast<PITEMID_CHILD>(ILClone(pidl));
-  nCore::LoadFolderItem(request, this);
+  mPendingLoads.insert(nCore::LoadFolderItem(request, this));
 }
 
 
@@ -484,7 +493,7 @@ void TileGroup::ReloadThumbnail(Tile *tile) {
   request.folder = mWorkingFolder;
   request.targetIconWidth = int(mTileSettings.mIconSize * mWindow->GetScale() + 0.5f);  // screen pixels
   request.id = static_cast<PITEMID_CHILD>(ILClone(tile->GetItem()));
-  nCore::LoadFolderItem(request, this);
+  mPendingLoads.insert(nCore::LoadFolderItem(request, this));
 }
 
 
