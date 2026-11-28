@@ -1171,14 +1171,19 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
   - `tools\tests\test_thread_stop.py` builds and runs a test of `ThreadStop::JoinOrAbandon`
     (it includes the header by path: `modules\Utilities` as an include folder puts its
     `Math.h` in front of `<math.h>`).
-  - Not provoked: the keyboard-hook hotkeys (the hook ignores injected keys, so they need a
-    real key press: Win+Shift+1..4, Win+Ctrl+arrows), the late icon reply after Alt+Tab, and
-    the clicks on a program that is not responding. A test for those (a window of a test
-    process whose thread sleeps, clicks posted to its thumbnail and its task button, the
-    shell pinged with `SendMessageTimeout`) was started and not finished: the test window
-    never appeared when its process was started hidden, and a first attempt clicked the
-    rightmost thumbnail instead, restoring one of the user's windows. If it is redone, find
-    the test window's own thumbnail (the one that was not there before) and never guess.
+  - **A program that is not responding** was provoked with `tools/tests/manual/hung-window-clicks.ps1`
+    (it starts `hung-window.ps1`: a minimized window whose thread then sleeps; once
+    `IsHungAppWindow` says so, it posts a click to that window's thumbnail, a left and a
+    right click to its task button, and pings the shell with `SendMessageTimeout` after
+    each): the shell answered in 0-2 ms every time and the system menu opened and closed.
+    Two things learnt writing it: a window of a process started hidden is not found by its
+    title here, so the test window writes its handle to a log; and the thumbnail to click is
+    the one that was not there before the test window, never "the rightmost" (a first
+    attempt restored one of the user's windows that way).
+  - Not provoked, and left to the user because they need the keyboard or take the focus away:
+    the keyboard-hook hotkeys (the hook ignores injected keys: Win+Shift+1..4,
+    Win+Ctrl+arrows, Win+Shift+S need a real key press) and the late icon reply after Alt+Tab
+    (showing the switcher takes the foreground and hiding it activates another window).
 - **StartMenu `.icon=` parsing:** `StartMenu/ModuleEntry.cpp` now parses a leading
   `.icon="file,idx"` token on menu entries (previously only nPopup did), passing the icon to
   Command/Folder items.
