@@ -3,6 +3,8 @@
 // The nModules Project
 //
 // The launcher's worker thread: the list of programs and their icons.
+// The programs: the shell's Applications folder, the Start Menu shortcuts it leaves out, and
+// the run folder's favorites\ and games\.
 //-------------------------------------------------------------------------------------------------
 #include "../ModuleKit/LiteStep.h"
 
@@ -125,6 +127,62 @@ namespace {
   }
 
 
+  /// The shortcuts of a Start Menu folder and its subfolders that the Applications folder
+  /// left out (it skips some: a shortcut whose program asked not to be listed, for one).
+  /// Compared by the name the shell shows, which is what the Applications folder uses too:
+  /// the file is "Character Map.lnk" where the shell says "Mapa de caracteres".
+  void ReadStartMenu(const std::wstring &folder, const std::wstring &skip, std::set<std::wstring> &known,
+      std::vector<AppEntry> &entries, int depth) {
+    WIN32_FIND_DATAW found;
+    HANDLE search = FindFirstFileW((folder + L"\\*").c_str(), &found);
+    if (search == INVALID_HANDLE_VALUE) {
+      return;
+    }
+    do {
+      const std::wstring path = folder + L"\\" + found.cFileName;
+      if ((found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+        // Not what starts with the session, and not without end through a link to a folder.
+        if (found.cFileName[0] != L'.' && depth < 8 && _wcsicmp(path.c_str(), skip.c_str()) != 0 &&
+            (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0) {
+          ReadStartMenu(path, skip, known, entries, depth + 1);
+        }
+        continue;
+      }
+      LPCWSTR extension = PathFindExtensionW(found.cFileName);
+      if (_wcsicmp(extension, L".lnk") != 0 && _wcsicmp(extension, L".url") != 0) {
+        continue;
+      }
+      SHFILEINFOW info = { 0 };
+      if (!SHGetFileInfoW(path.c_str(), 0, &info, sizeof(info), SHGFI_DISPLAYNAME) ||
+          info.szDisplayName[0] == L'\0' || !known.insert(LauncherLogic::Normalize(info.szDisplayName)).second) {
+        continue;
+      }
+      AppEntry entry;
+      entry.name = info.szDisplayName;
+      entry.target = path;
+      entry.usageKey = path;
+      entry.launches = 0;
+      entries.push_back(std::move(entry));
+    } while (sRun && FindNextFileW(search, &found));
+    FindClose(search);
+  }
+
+
+  void ReadStartMenus(std::set<std::wstring> &known, std::vector<AppEntry> &entries) {
+    const KNOWNFOLDERID *menus[] = { &FOLDERID_Programs, &FOLDERID_CommonPrograms };
+    const KNOWNFOLDERID *startups[] = { &FOLDERID_Startup, &FOLDERID_CommonStartup };
+    for (int i = 0; i < 2; ++i) {
+      LPWSTR menu = nullptr, startup = nullptr;
+      if (SUCCEEDED(SHGetKnownFolderPath(*menus[i], 0, nullptr, &menu))) {
+        SHGetKnownFolderPath(*startups[i], 0, nullptr, &startup);
+        ReadStartMenu(menu, startup != nullptr ? startup : L"", known, entries, 0);
+      }
+      CoTaskMemFree(startup);
+      CoTaskMemFree(menu);
+    }
+  }
+
+
   void ReadLaunchCounts(std::vector<AppEntry> &entries) {
     HKEY key;
     if (RegOpenKeyExW(HKEY_CURRENT_USER, sUsageKey, 0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) {
@@ -149,6 +207,7 @@ namespace {
     for (const AppEntry &entry : entries) {
       known.insert(LauncherLogic::Normalize(entry.name));
     }
+    ReadStartMenus(known, entries);
     ReadFolder(L"favorites", known, entries);
     ReadFolder(L"games", known, entries);
     ReadLaunchCounts(entries);
