@@ -1,0 +1,48 @@
+; ==============================================================================
+;  BUSCADOR DE PROGRAMAS (Launcher.dll)
+;  Win+Espacio abre una caja en el centro de la pantalla: se escribe el nombre de
+;  un programa, la lista se reduce con cada tecla y Enter abre el elegido.
+;  Usa el marco del popup (popupframe.png): el texto va en la caja blanca de la
+;  cabecera y los resultados son filas popupnorm / popupselect.
+;  Probar:  !LauncherShow   (cerrar: Esc o !LauncherHide)
+; ==============================================================================
+; Porcentaje del alto del area de trabajo que queda por encima de la caja.
+LauncherTop 25
+
+LauncherWidth 300
+; Sin resultados solo se ve el marco: cabecera (18) + pie (18).
+LauncherHeight 36
+LauncherBrushType Image
+LauncherImage "$MMImg$popupframe.png"
+LauncherImageScalingMode Edges
+LauncherImageEdgesLeft 64
+LauncherImageEdgesTop 18
+LauncherImageEdgesRight 20
+LauncherImageEdgesBottom 18
+LauncherColor #00000000
+LauncherFontColor #00000000
+LauncherTextAntiAliasMode $MMTextAA$
+LauncherShowAnimationDuration 150
+LauncherShowAnimationOffset -8
+LauncherHideAnimationDuration 120
+LauncherHideAnimationOffset -8
+
+; El texto escrito, en la caja blanca de la cabecera.
+LauncherInputX 68
+LauncherInputY 3
+LauncherInputWidth 100%-92
+LauncherInputHeight 12
+LauncherInputColor #00000000
+LauncherInputFont $MMFont$
+LauncherInputFontSize $MMFontSize$
+LauncherInputFontColor #FF40084A
+LauncherInputTextAlign Left
+LauncherInputTextVerticalAlign Middle
+; Con el campo vacio se ve LauncherPlaceholderText, mas apagado.
+LauncherInputPlaceholderFontColor #FFA090A8
+
+; El cursor: una barra tras el texto. Su X la pone el modulo.
+LauncherCaretY 5
+LauncherCaretWidth 1
+LauncherCaretHeight 8
+LauncherCaretColor #FF40084A

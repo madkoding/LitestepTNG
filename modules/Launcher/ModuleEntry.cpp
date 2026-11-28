@@ -1,0 +1,121 @@
+//-------------------------------------------------------------------------------------------------
+// /Launcher/ModuleEntry.cpp
+// The nModules Project
+//
+// nLauncher entry points. A box in the middle of the screen where the name of a program is
+// typed: the list narrows with every key and Enter starts the chosen one.
+//
+// RC settings (the box is skinned through Launcher*, its parts through LauncherInput*,
+// LauncherCaret*):
+//   LauncherTop              percent of the work area's height above the box (25)
+//   LauncherPlaceholderText  shown in the empty text field (config\texts.rc: $TxtLauncherSearch$)
+//
+// Bangs: !LauncherToggle, !LauncherShow, !LauncherHide
+//-------------------------------------------------------------------------------------------------
+#include "../ModuleKit/LiteStep.h"
+#include "../ModuleKit/LSModule.hpp"
+
+#include "LauncherWindow.hpp"
+#include "Messages.h"
+#include "Version.h"
+
+#include <memory>
+
+// The LSModule class.
+LSModule gLSModule(TEXT(MODULE_NAME), TEXT(MODULE_AUTHOR), MakeVersion(MODULE_VERSION));
+
+// The messages we want from the core.
+static UINT gLSMessages[] = { LM_GETREVID, LM_REFRESH, 0 };
+
+static std::unique_ptr<LauncherWindow> sLauncher;
+
+
+static void ToggleBang(HWND, LPCWSTR) {
+  if (sLauncher) {
+    sLauncher->Toggle();
+  }
+}
+
+
+static void ShowBang(HWND, LPCWSTR) {
+  if (sLauncher) {
+    sLauncher->Open();
+  }
+}
+
+
+static void HideBang(HWND, LPCWSTR) {
+  if (sLauncher) {
+    sLauncher->Close(true);
+  }
+}
+
+
+/// <summary>
+/// Called by the LiteStep core when this module is loaded.
+/// </summary>
+EXPORT_CDECL(int) initModuleW(HWND parent, HINSTANCE instance, LPCWSTR /* path */) {
+  if (!gLSModule.Initialize(parent, instance)) {
+    return 1;
+  }
+
+  if (!gLSModule.ConnectToCore(MakeVersion(CORE_VERSION))) {
+    return 1;
+  }
+
+  sLauncher.reset(new LauncherWindow());
+
+  LiteStep::AddBangCommand(L"!LauncherToggle", ToggleBang);
+  LiteStep::AddBangCommand(L"!LauncherShow", ShowBang);
+  LiteStep::AddBangCommand(L"!LauncherHide", HideBang);
+
+  return 0;
+}
+
+
+/// <summary>
+/// Handles the main window's messages.
+/// </summary>
+LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
+  using LiteStep::GetLitestepWnd;
+
+  switch (message) {
+  case WM_CREATE:
+    SendMessage(GetLitestepWnd(), LM_REGISTERMESSAGE, (WPARAM)window, (LPARAM)gLSMessages);
+    return 0;
+
+  case WM_DESTROY:
+    SendMessage(GetLitestepWnd(), LM_UNREGISTERMESSAGE, (WPARAM)window, (LPARAM)gLSMessages);
+    return 0;
+
+  case WM_LAUNCHER_HIDDEN:
+    if (sLauncher) {
+      sLauncher->OnHidden();
+    }
+    return 0;
+
+  case WM_LAUNCHER_CLOSE:
+    if (sLauncher) {
+      sLauncher->Close(wParam != 0);
+    }
+    return 0;
+
+  case LM_REFRESH:
+    // The skin or the language may have changed.
+    sLauncher.reset(new LauncherWindow());
+    return 0;
+  }
+  return DefWindowProc(window, message, wParam, lParam);
+}
+
+
+/// <summary>
+/// Called by the LiteStep core when this module is about to be unloaded.
+/// </summary>
+EXPORT_CDECL(void) quitModule(HINSTANCE /* instance */) {
+  LiteStep::RemoveBangCommand(L"!LauncherToggle");
+  LiteStep::RemoveBangCommand(L"!LauncherShow");
+  LiteStep::RemoveBangCommand(L"!LauncherHide");
+  sLauncher.reset();
+  gLSModule.DeInitalize();
+}

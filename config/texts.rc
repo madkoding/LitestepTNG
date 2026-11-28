@@ -15,3 +15,6 @@ OSDVolumeText "$TxtVolume$"
 OSDMuteText "$TxtMute$"
 OSDBrightnessText "$TxtBrightness$"
 OSDDesktopText "$TxtDesktop$"
+; Program launcher (Launcher.dll): the empty text field, and a search that finds nothing
+LauncherPlaceholderText "$TxtLauncherSearch$"
+LauncherEmptyText "$TxtLauncherNoResults$"
