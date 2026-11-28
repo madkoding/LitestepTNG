@@ -276,6 +276,7 @@ void Popup::Size(LPRECT limits)
 {
     // The scale of the monitor the popup opens on (limits are its screen pixels).
     const float scale = Scale::ForRect(*limits);
+    mSizedScale = scale;
 
     // Work out the desired item
     int itemWidth = mSettings->GetInt(L"Width", 200) - this->padding.left - this->padding.right;
@@ -291,8 +292,9 @@ void Popup::Size(LPRECT limits)
     width = itemWidth + this->padding.left + this->padding.right;
     height += this->padding.bottom - this->itemSpacing;
 
-    // We've excceeded the max height, split the popup into columns.
-    if (height > limits->bottom - limits->top)
+    // We've excceeded the max height, split the popup into columns (height is in layout
+    // units, the limits in screen pixels).
+    if (height * scale > limits->bottom - limits->top)
     {
         int columns = (height - this->padding.top - this->padding.bottom)/(int((limits->bottom - limits->top) / scale) - this->padding.top - this->padding.bottom) + 1;
         int columnWidth = width;
@@ -381,7 +383,8 @@ void Popup::Place(LPRECT position)
       limits = monInfo.GetMonitor(monInfo.MonitorFromRECT(*position)).workArea;
     }
 
-    if (!this->sized) {
+    // Sized again when it opens on a monitor of another scale.
+    if (!this->sized || Scale::ForRect(limits) != mSizedScale) {
         Size(&limits);
     }
 

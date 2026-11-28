@@ -73,3 +73,14 @@ float ScaleLogic::Resolve(const std::wstring &rcValue, const std::wstring &regis
 int ScaleLogic::ToPhysical(float lu, float scale) {
   return int(std::floor(lu * scale + 0.5f));
 }
+
+
+float ScaleLogic::SelfConsistent(const std::vector<float> &candidates,
+    const std::function<float(float)> &landedScale) {
+  for (float scale : candidates) {
+    if (landedScale(scale) == scale) {
+      return scale;
+    }
+  }
+  return candidates.empty() ? 1.0f : candidates.front();
+}

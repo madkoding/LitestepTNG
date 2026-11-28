@@ -8,7 +8,9 @@
 //-------------------------------------------------------------------------------------------------
 #pragma once
 
+#include <functional>
 #include <string>
+#include <vector>
 
 namespace ScaleLogic {
   // "auto" (any case) or a percent ("150", "150%"), with blanks around. False for anything else.
@@ -18,6 +20,11 @@ namespace ScaleLogic {
   // auto. Auto = monitorDpi / 96 (1.0 when the DPI is unknown, 0). A percent is clamped to
   // 50..300 and divided by 100.
   float Resolve(const std::wstring &rcValue, const std::wstring &registryValue, unsigned monitorDpi);
+
+  // The scale to lay a window out at: the first candidate s for which the window, evaluated at
+  // s, lands on a monitor whose scale is s (landedScale(s)); else the first candidate. Put the
+  // most likely scale first (for a window placed from screen pixels, its target monitor's).
+  float SelfConsistent(const std::vector<float> &candidates, const std::function<float(float)> &landedScale);
 
   // Layout units to whole physical pixels: lu * scale, rounded to the nearest.
   int ToPhysical(float lu, float scale);

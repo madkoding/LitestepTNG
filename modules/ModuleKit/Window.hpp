@@ -383,6 +383,12 @@ private:
     // Top-level only: the UI scale and the DPI the render target was made for.
     float mScale = 1.0f;
     float mRenderTargetScale = 1.0f;
+    // Set by the screen-pixel overloads for the next SetPosition: the target monitor's scale.
+    float mPlacementScaleHint = 0.0f;
+    // The same for an animation in screen pixels: every step is placed with it.
+    float mAnimationScaleHint = 0.0f;
+    // The window has been placed once (mScale is the scale of where it is).
+    bool mPlaced = false;
     // The shadow mask taken to screen pixels, kept while its source and size do not change.
     std::shared_ptr<const struct ShapeMask> mShadowMaskSource, mShadowMaskScaled;
     bool mMonitorDpiOnly = false;

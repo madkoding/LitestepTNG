@@ -111,6 +111,8 @@ private:
 
     // True if the popup is already sized properly.
     bool sized;
+    // The UI scale Size() worked for.
+    float mSizedScale = 0.0f;
 
     // The currently open child, or NULL
     Popup* openChild;

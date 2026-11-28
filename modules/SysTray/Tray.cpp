@@ -256,7 +256,7 @@ void Tray::Relayout() {
       icon->Reposition(mIconLayout.RectFromID(i++, mIconSize, mIconSize, requiredWidth, (int)mTargetSize.height));
     }
 
-    if (size.width != requiredWidth) {
+    if (int(size.width + 0.5f) != requiredWidth) {
       mWindow->SetPosition(
         float(mOverflowAction == OverflowAction::SizeRight ? mTargetPosition.x : mTargetPosition.x - (requiredWidth - mTargetSize.width) * scale),
         mTargetPosition.y,
@@ -281,7 +281,7 @@ void Tray::Relayout() {
       icon->Reposition(mIconLayout.RectFromID(i++, mIconSize, mIconSize, (int)mTargetSize.width, requiredHeight));
     }
 
-    if (size.height != requiredHeight) {
+    if (int(size.height + 0.5f) != requiredHeight) {
       mWindow->SetPosition(
         mTargetPosition.x,
         float(mOverflowAction == OverflowAction::SizeDown ? mTargetPosition.y : mTargetPosition.y - (requiredHeight - mTargetSize.height) * scale),

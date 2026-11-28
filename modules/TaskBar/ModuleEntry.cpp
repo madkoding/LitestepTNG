@@ -177,6 +177,14 @@ static void CreateMonitorCopy(LPCWSTR taskbarName, const Settings &settings, UIN
 
     gTaskbars.emplace(std::piecewise_construct, std::forward_as_tuple(copyName), std::forward_as_tuple(copyName));
     sMonitorCopies.insert(copyName);
+
+    // Placed in screen pixels on its monitor: layout units alone could also be read as a place
+    // on another monitor of another scale.
+    auto copy = gTaskbars.find(copyName);
+    if (copy != gTaskbars.end())
+    {
+        copy->second.GetWindow()->SetPosition(monitor.rect.left + x, monitor.rect.top + y, width, height);
+    }
 }
 
 

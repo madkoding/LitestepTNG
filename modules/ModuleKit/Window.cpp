@@ -21,6 +21,7 @@
 #include "../Utilities/Math.h"
 #include "../Utilities/StringUtils.h"
 #include "Scale.hpp"
+#include "ScaleLogic.h"
 
 #include <algorithm>
 #include <dwmapi.h>
@@ -505,7 +506,11 @@ void Window::Animate() {
   step.right = mAnimationStart.right + (mAnimationTarget.right - mAnimationStart.right)*progress;
   step.bottom = mAnimationStart.bottom + (mAnimationTarget.bottom - mAnimationStart.bottom)*progress;
 
+  mPlacementScaleHint = mAnimationScaleHint;
   SetPosition(step.left, step.top, step.right - step.left, step.bottom - step.top);
+  if (!mAnimating) {
+    mAnimationScaleHint = 0.0f;
+  }
 }
 
 
@@ -716,6 +721,14 @@ void Window::GetScreenRect(LPRECT rect)
     RECT r;
     GetWindowRect(this->window, &r);
     const float scale = GetScale();
+    if (scale == 1.0f)
+    {
+        rect->left = r.left + (LONG)this->drawingArea.left;
+        rect->top = r.top + (LONG)this->drawingArea.top;
+        rect->right = r.left + (LONG)this->drawingArea.right;
+        rect->bottom = r.top + (LONG)this->drawingArea.bottom;
+        return;
+    }
     rect->left = r.left + (LONG)floorf(this->drawingArea.left * scale + 0.5f);
     rect->top = r.top + (LONG)floorf(this->drawingArea.top * scale + 0.5f);
     rect->right = r.left + (LONG)floorf(this->drawingArea.right * scale + 0.5f);
@@ -1829,6 +1842,7 @@ void Window::SetAnimation(float x, float y, float width, float height, int durat
         // Screen pixels, kept as layout units at the scale of the monitor they end on.
         RECT target = { LONG(x), LONG(y), LONG(x + width), LONG(y + height) };
         const float scale = ScaleForRect(target);
+        mAnimationScaleHint = scale;
         SetAnimation(Distance(x / scale), Distance(y / scale), Distance(width / scale), Distance(height / scale), duration, easing);
         return;
     }
@@ -2132,6 +2146,7 @@ void Window::SetPosition(float x, float y, float width, float height, LPARAM ext
     // units at the scale of the monitor they land on, so a later scale change re-lays them out.
     RECT target = { LONG(x), LONG(y), LONG(x + width), LONG(y + height) };
     const float scale = ScaleForRect(target);
+    mPlacementScaleHint = scale;
     SetPosition(Distance(x / scale), Distance(y / scale), Distance(width / scale), Distance(height / scale), extra);
     return;
   }
@@ -2172,21 +2187,37 @@ void Window::SetPosition(Distance x, Distance y, Distance width, Distance height
     // The theme's pixels are layout units: multiplied by the scale of the monitor the window
     // lands on. Percentages measure the primary monitor, as before. Evaluated with the
     // primary monitor's scale first, then again if the window lands on another scale.
+    // A scale is right when the window, laid out at it, lands on a monitor of that scale. A
+    // rect in layout units can be "right" on two monitors of different scales, so the order
+    // of the candidates matters: the target monitor of a placement in screen pixels, then
+    // where the window already is, then the primary monitor, then every other monitor.
+    auto evaluate = [&] (float s) {
+      newSize = D2D1::SizeF(width.Evaluate(parentSize.width, s), height.Evaluate(parentSize.height, s));
+      newPosition = D2D1::Point2F(x.Evaluate(parentSize.width, s), y.Evaluate(parentSize.height, s));
+    };
+    std::vector<float> candidates;
+    if (mPlacementScaleHint > 0.0f) {
+      candidates.push_back(mPlacementScaleHint);
+    }
+    if (mPlaced) {
+      candidates.push_back(mScale);
+    }
     const RECT primaryRect = { 0, 0, 1, 1 };
-    float scale = ScaleForRect(primaryRect);
-    for (int pass = 0; pass < 2; ++pass) {
-      newSize = D2D1::SizeF(width.Evaluate(parentSize.width, scale), height.Evaluate(parentSize.height, scale));
-      newPosition = D2D1::Point2F(x.Evaluate(parentSize.width, scale), y.Evaluate(parentSize.height, scale));
+    candidates.push_back(ScaleForRect(primaryRect));
+    for (const MonitorInfo::Monitor &monitor : monitorInfo.GetMonitors()) {
+      candidates.push_back(ScaleForRect(monitor.rect));
+    }
+    mPlacementScaleHint = 0.0f;
+    const float scale = ScaleLogic::SelfConsistent(candidates, [&] (float s) {
+      evaluate(s);
       RECT landed = { LONG(newPosition.x), LONG(newPosition.y),
         LONG(newPosition.x + newSize.width), LONG(newPosition.y + newSize.height) };
-      const float landedScale = ScaleForRect(landed);
-      if (landedScale == scale) {
-        break;
-      }
-      scale = landedScale;
-    }
+      return ScaleForRect(landed);
+    });
+    evaluate(scale);
     scaleChanged = scale != mScale;
     mScale = scale;
+    mPlaced = true;
   } else {
     if (mParent) {
       parentSize = mParent->GetLayoutSize();
@@ -2211,9 +2242,9 @@ void Window::SetPosition(Distance x, Distance y, Distance width, Distance height
     if (mRenderTarget) {
       VERIFY_HR(mRenderTarget->Resize(D2D1::SizeU(UINT32(mSize.width + 0.5f), UINT32(mSize.height + 0.5f))));
       if (mRenderTargetScale != mScale) {
-        mRenderTarget->SetDpi(96.0f * mScale, 96.0f * mScale);
-        mRenderTarget->SetTextAntialiasMode(EffectiveTextAntialiasMode());
-        mRenderTargetScale = mScale;
+        // Pictures and icons were made for the old DPI (their resampling, interpolation):
+        // drop everything; the next paint makes it again at the new scale.
+        DiscardDeviceResources();
       }
     }
   } else if(mParent) {

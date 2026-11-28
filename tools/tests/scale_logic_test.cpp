@@ -42,6 +42,21 @@ int main() {
   CHECK(ToPhysical(204.0f, 1.5f) == 306);
   CHECK(ToPhysical(25.0f, 1.25f) == 31);   // 31.25
 
+  // A placement's scale must be the scale of the monitor it lands on. Monitors: the primary
+  // at x 0..3440 and 100 %, a second one to its right at 150 %.
+  auto landing = [] (float s) {
+    // A window meant for screen x = 4000, stored as 4000 / 1.5 layout units.
+    const float x = (4000.0f / 1.5f) * s;
+    return x >= 3440.0f ? 1.5f : 1.0f;
+  };
+  // With 1.0 the window evaluates to x = 2667 (the primary, 100 %): consistent too, but wrong
+  // for a window placed from screen pixels. The hint (the target monitor's scale) goes first.
+  CHECK(Near(SelfConsistent({ 1.5f, 1.0f }, landing), 1.5f));
+  // Nothing consistent (off every monitor): the first candidate.
+  CHECK(Near(SelfConsistent({ 2.0f, 1.25f }, [] (float) { return 1.0f; }), 2.0f));
+  // A theme rect on the primary: its scale.
+  CHECK(Near(SelfConsistent({ 1.0f, 1.5f }, [] (float) { return 1.0f; }), 1.0f));
+
   if (gFailures == 0) std::cout << "all scale logic checks passed\n";
   return gFailures;
 }
