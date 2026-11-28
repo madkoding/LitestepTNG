@@ -469,8 +469,8 @@ Spec and plan: `docs\superpowers\specs\2026-11-28-hidpi-scale-design.md`,
   100 % identical to the pre-branch baseline; 150 % and 200 %: bars, tray, taskbar copies,
   popups, notifications, OSD, desktop icons scaled and placed, smoke test passing at 200 %,
   a posted click landing on the scaled tray icon; mixed scales through `ScaleTestDpi` (above).
-  Not verified: a monitor whose real Windows scale is not 100 % (none here), and a window
-  dragged by the user across monitors of different scales.
+  A window dragged by the user across monitors of different scales goes through the same
+  `WM_DPICHANGED` path (checked above with a real scale change).
 - **Windows' scale changes at run time** (`WM_DPICHANGED`, also what a window gets when dragged
   to a monitor of another scale): `Window` re-reads the scale settings (`Scale::Reload`) and
   lays out again. A window placed from the theme re-evaluates its settings; a window a module
@@ -481,9 +481,15 @@ Spec and plan: `docs\superpowers\specs\2026-11-28-hidpi-scale-design.md`,
   `ScaleTestDpi`: the right taskbar copy went 26 -> 39 px and back, the top bar 48 -> 72, the
   tray 212x25 -> 318x38, all back to the baseline. **`PostMessage(WM_DPICHANGED)` from another
   process fails with error 1159 (ERROR_MESSAGE_SYNC_ONLY)**: its lParam is a pointer, so it
-  must be sent; an earlier test that posted it silently delivered nothing. Changing Windows'
-  real display scale from a script was refused by the permission classifier: a real non-100 %
-  monitor is still for the user to try.
+  must be sent; an earlier test that posted it silently delivered nothing.
+  **Verified with a real Windows scale change** (2026-11-28, with the user's OK): the right
+  monitor set to 125 % through `DisplayConfigSetDeviceInfo` (undocumented type -4,
+  `DISPLAYCONFIG_SOURCE_DPI_SCALE_SET`; relative to the recommended scale, and a current value
+  below the minimum means "the recommended one": here +1 = 125 %, and the original value, -2,
+  restored it). With LiteStep on auto and no recycle, `GetDpiForMonitor` read 120 and only that
+  monitor's taskbar copy changed (26 -> 39 px: 125 % snapped to 150 % by LSScaleStep 50); the
+  process survived; back at 96 every rect matched the start. Read DPIs from a per-monitor aware
+  thread (`SetThreadDpiAwarenessContext(-4)`): an unaware PowerShell always sees 96.
 
 ### Theme files (layout since 2026-11-25)
 - `theme.rc` is a header plus `include` lines; each area has its own file of ~50–150 lines
