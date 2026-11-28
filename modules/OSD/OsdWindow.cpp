@@ -7,6 +7,7 @@
 #include "OsdWindow.hpp"
 #include "Messages.h"
 
+#include "../ModuleKit/Scale.hpp"
 #include "../ModuleKit/LiteStep.h"
 #include "../ModuleKit/LSModule.hpp"
 
@@ -77,10 +78,14 @@ void OsdWindow::Place(Where where, HMONITOR monitor) {
   }
   // Pixels, worked out against that monitor: percentages in the theme measure against the
   // primary one.
-  const D2D1_SIZE_F size = mWindow->GetSize();
+  // The theme's size and OSDBrightnessBottom are layout units: at that monitor's UI scale.
+  const float scale = Scale::ForMonitor(monitor);
+  const D2D1_SIZE_F size = D2D1::SizeF(
+    mWindowSettings.width.Evaluate(float(info.rcMonitor.right - info.rcMonitor.left), scale),
+    mWindowSettings.height.Evaluate(float(info.rcMonitor.bottom - info.rcMonitor.top), scale));
   const RECT &area = info.rcWork;
   const float x = floorf(area.left + (area.right - area.left - size.width) / 2.0f);
-  const float y = float(area.bottom - mBrightnessBottom) - size.height;
+  const float y = float(area.bottom) - mBrightnessBottom * scale - size.height;
   mWindow->SetPosition(x, y, size.width, size.height);
 }
 

@@ -210,7 +210,8 @@ void Label::PlaceSliderHandle(int permille) {
 
   if (permille < 0) permille = 0;
   if (permille > 1000) permille = 1000;
-  float travel = mWindow->GetSize().width - knob->GetSize().width;
+  // The knob is a child: layout units.
+  float travel = mWindow->GetLayoutSize().width - knob->GetSize().width;
   if (travel < 0.0f) travel = 0.0f;
   float x = floorf(travel * float(permille) / 1000.0f + 0.5f);
 

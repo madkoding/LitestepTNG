@@ -51,6 +51,9 @@ include "$LiteStepDir$config\menus\media.rc"
 *Popup "$TxtGatherWindows$" !VWMGather
 *Popup "$TxtEditTheme$" !Execute [explorer.exe "$LiteStepDir$themes\$ThemeName$"]
 *Popup "$TxtThemes$" !PopupThemes
+*Popup "$TxtScale$" Folder
+include "$LiteStepDir$config\menus\scale.rc"
+*Popup ~Folder
 *Popup ~Folder
 *Popup !Separator
 *Popup .icon="$IconShutdown$" "$TxtShutDown$" !Execute [shutdown.exe /s /t 0]

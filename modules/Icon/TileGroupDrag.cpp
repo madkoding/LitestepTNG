@@ -204,7 +204,7 @@ void TileGroup::BeginDrag(Tile *origin) {
     return;
   }
 
-  SetDragImage(data, mWorkingFolder, origin->GetItem(), mTileSettings.mIconSize);
+  SetDragImage(data, mWorkingFolder, origin->GetItem(), int(mTileSettings.mIconSize * mWindow->GetScale() + 0.5f));
 
   mDragOrigin = origin;
   mDroppedOnSelf = false;
@@ -219,6 +219,9 @@ void TileGroup::BeginDrag(Tile *origin) {
   if (mDroppedOnSelf && HasTile(origin)) {
     POINT point = mDropPoint;
     ScreenToClient(mWindow->GetWindowHandle(), &point);
+    // Client pixels to the layout units the tiles live in.
+    point.x = LONG(point.x / mWindow->GetScale());
+    point.y = LONG(point.y / mWindow->GetScale());
     MoveTileToSlot(origin, SlotFromPoint(point));
   }
 }
@@ -241,8 +244,8 @@ Tile *TileGroup::TileInSlot(int slot) const {
 /// around them, so a drop between two icons still lands somewhere.
 /// </summary>
 int TileGroup::SlotFromPoint(POINT point) const {
-  const int width = int(mWindow->GetSize().width + 0.5f);
-  const int height = int(mWindow->GetSize().height + 0.5f);
+  const int width = int(mWindow->GetLayoutSize().width + 0.5f);
+  const int height = int(mWindow->GetLayoutSize().height + 0.5f);
   LayoutSettings layout = mLayoutSettings; // RectFromID is not const
 
   for (int slot = 0; slot < 2000; ++slot) {
@@ -268,8 +271,8 @@ void TileGroup::MoveTileToSlot(Tile *tile, int slot) {
   if (slot < 0 || slot == from) {
     return;
   }
-  const int width = int(mWindow->GetSize().width + 0.5f);
-  const int height = int(mWindow->GetSize().height + 0.5f);
+  const int width = int(mWindow->GetLayoutSize().width + 0.5f);
+  const int height = int(mWindow->GetLayoutSize().height + 0.5f);
 
   if (Tile *other = TileInSlot(slot)) {
     RECT rect = mLayoutSettings.RectFromID(from, mTileWidth, mTileHeight, width, height);

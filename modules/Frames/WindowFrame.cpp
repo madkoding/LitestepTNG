@@ -116,6 +116,8 @@ WindowFrame::Body::Body() : Drawable(L"FrameBody") {
   mStateRender.Load(sInitData, mSettings);
   WindowSettings windowSettings;
   windowSettings.Load(mSettings, &sBarDefaults);
+  // It covers another program's title bar: Windows' own scale of the monitor, not LSScale.
+  mWindow->UseMonitorDpiOnly();
   mWindow->Initialize(windowSettings, &mStateRender);
 
   // Clicks go through to whatever is underneath: the target's own resize borders, or
@@ -271,6 +273,8 @@ WindowFrame::WindowFrame(HWND target) : Drawable(L"Frame"), mTarget(target), mAc
 
   WindowSettings windowSettings;
   windowSettings.Load(mSettings, &sBarDefaults);
+  // It covers another program's title bar: Windows' own scale of the monitor, not LSScale.
+  mWindow->UseMonitorDpiOnly();
   mWindow->Initialize(windowSettings, &mStateRender);
 
   mTitlePart.reset(new Part(this, L"Title", Role::Title));
@@ -331,11 +335,13 @@ bool WindowFrame::Sync() {
       hole.right = bar.right - 1;
       hole.bottom = frame.bottom - 1;
 
-      outer.left = hole.left - mBody->insetLeft;
-      outer.top = bar.bottom - mBody->insetTop;
+      // The insets are the theme's pixels: at the frame's scale (Windows' scale of its monitor).
+      const float frameScale = mWindow->GetScale();
+      outer.left = hole.left - LONG(mBody->insetLeft * frameScale);
+      outer.top = bar.bottom - LONG(mBody->insetTop * frameScale);
       if (outer.top > bar.top) outer.top = bar.top;
-      outer.right = hole.right + mBody->insetRight;
-      outer.bottom = hole.bottom + mBody->insetBottom;
+      outer.right = hole.right + LONG(mBody->insetRight * frameScale);
+      outer.bottom = hole.bottom + LONG(mBody->insetBottom * frameScale);
     }
     bar.left = outer.left;
     bar.top = outer.top;
@@ -355,8 +361,9 @@ bool WindowFrame::Sync() {
 
   if (mBody) {
     mBody->Place(outer, hole, nullptr);
-  }  if (position.x != float(bar.left) || position.y != float(bar.top)
-      || size.width != float(bar.right - bar.left) || size.height != float(bar.bottom - bar.top)) {
+  }  // Whole pixels: a size kept as layout units comes back as 1000.9999 for 1001.
+  if (LONG(floorf(position.x + 0.5f)) != bar.left || LONG(floorf(position.y + 0.5f)) != bar.top
+      || LONG(floorf(size.width + 0.5f)) != bar.right - bar.left || LONG(floorf(size.height + 0.5f)) != bar.bottom - bar.top) {
     mWindow->SetPosition(float(bar.left), float(bar.top), float(bar.right - bar.left),
       float(bar.bottom - bar.top));
   }

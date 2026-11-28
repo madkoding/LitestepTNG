@@ -4,9 +4,11 @@
 //
 // Main .cpp file for the nCore module.
 //-------------------------------------------------------------------------------------------------
+#include "../ModuleKit/Scale.hpp"
 #include "CoreMessages.h"
 #include "ParsedText.hpp"
 #include "MediaControl.h"
+#include "ScaleSetting.h"
 #include "TextFunctions.h"
 #include "Version.h"
 
@@ -97,11 +99,13 @@ static bool DesiredWorkArea(RECT *desired) {
   if (!GetMonitorInfoW(MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY), &info)) {
     return false;
   }
+  // The strips are the theme's pixels: at the primary monitor's UI scale.
+  const float scale = Scale::ForMonitor(MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY));
   *desired = info.rcMonitor;
-  desired->top += sReserve[0];
-  desired->bottom -= sReserve[1];
-  desired->left += sReserve[2];
-  desired->right -= sReserve[3];
+  desired->top += LONG(sReserve[0] * scale + 0.5f);
+  desired->bottom -= LONG(sReserve[1] * scale + 0.5f);
+  desired->left += LONG(sReserve[2] * scale + 0.5f);
+  desired->right -= LONG(sReserve[3] * scale + 0.5f);
   return desired->bottom > desired->top && desired->right > desired->left;
 }
 
@@ -289,6 +293,7 @@ EXPORT_CDECL(int) initModuleW(HWND parent, HINSTANCE instance, LPCWSTR path) {
 
   TextFunctions::_Register();
   MediaControl::Register();
+  ScaleSetting::Register();
   timeTimer = SetTimer(ghWndMsgHandler, 1, 1000, nullptr);
 
   sHideExplorerTaskbar = GetRCBoolDefW(L"HideExplorerTaskbar", TRUE) != FALSE;
@@ -331,6 +336,7 @@ EXPORT_CDECL(void) quitModule(HINSTANCE instance) {
     DestroyWindow(ghWndMsgHandler);
   }
 
+  ScaleSetting::Unregister();
   MediaControl::Unregister();
   TextFunctions::_Unregister();
 

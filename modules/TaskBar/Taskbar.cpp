@@ -163,7 +163,9 @@ void Taskbar::Repaint() {
 /// </summary>
 void Taskbar::Relayout() {
   Window::UpdateLock lock(mWindow);
-  D2D1_SIZE_F const *size = &mWindow->GetSize();
+  // The buttons are children: laid out in layout units.
+  const D2D1_SIZE_F layoutSize = mWindow->GetLayoutSize();
+  D2D1_SIZE_F const *size = &layoutSize;
 
   float spacePerLine, lines, buttonSize, x0, y0, xdir, ydir;
   const bool animate = mAnimationDuration > 0 && mWindow->IsVisible();

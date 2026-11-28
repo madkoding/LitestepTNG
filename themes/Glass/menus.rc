@@ -31,6 +31,9 @@ include "$LiteStepDir$config\menus\apps.rc"
 *Popup "$TxtRecycleLiteStep$" !Recycle
 *Popup "$TxtEditTheme$" !Execute [explorer.exe "$LiteStepDir$themes\$ThemeName$"]
 *Popup "$TxtThemes$" !PopupThemes
+*Popup "$TxtScale$" Folder
+include "$LiteStepDir$config\menus\scale.rc"
+*Popup ~Folder
 *Popup ~New
 
 *Popup !New !PopupTray

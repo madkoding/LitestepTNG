@@ -308,6 +308,14 @@ float Distance::Evaluate(float parentLength /*, float dpi*/) {
 
 
 /// <summary>
+/// Returns the effective number of physical pixels at a UI scale.
+/// </summary>
+float Distance::Evaluate(float parentLength, float scale) {
+  return mPixels * scale + parentLength * mPercent;
+}
+
+
+/// <summary>
 /// Parses a Distance from a string.
 /// </summary>
 /// <param name="distanceString">The string to parse.</param>

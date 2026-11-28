@@ -5,6 +5,7 @@
  *  Represents a popup box.
  *  
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+#include "../ModuleKit/Scale.hpp"
 #include "../ModuleKit/LiteStep.h"
 #include <strsafe.h>
 #include "Popup.hpp"
@@ -208,10 +209,12 @@ void Popup::OpenChild(Popup* child, LPRECT position, PopupItem* childItem)
         this->openChild = child;
         this->childItem = childItem;
         this->openChild->expandLeft = this->expandLeft;
-        position->top -= this->padding.top + mChildOffsetY;
-        position->bottom -= this->padding.top;
-        position->left -= this->padding.left + mChildOffsetX;
-        position->right += this->padding.right + mChildOffsetX;
+        // position is in screen pixels; the padding and offsets are the theme's pixels.
+        const float scale = mWindow->GetScale();
+        position->top -= LONG((this->padding.top + mChildOffsetY) * scale);
+        position->bottom -= LONG(this->padding.top * scale);
+        position->left -= LONG((this->padding.left + mChildOffsetX) * scale);
+        position->right += LONG((this->padding.right + mChildOffsetX) * scale);
         this->openChild->Show(position, this);
     }
 }
@@ -271,7 +274,11 @@ void Popup::Show(int x, int y)
 
 void Popup::Size(LPRECT limits)
 {
-    // Work out the desired item 
+    // The scale of the monitor the popup opens on (limits are its screen pixels).
+    const float scale = Scale::ForRect(*limits);
+    mSizedScale = scale;
+
+    // Work out the desired item
     int itemWidth = mSettings->GetInt(L"Width", 200) - this->padding.left - this->padding.right;
     int maxItemWidth = this->maxWidth - this->padding.left - this->padding.right;
     int height = this->padding.top;
@@ -285,10 +292,11 @@ void Popup::Size(LPRECT limits)
     width = itemWidth + this->padding.left + this->padding.right;
     height += this->padding.bottom - this->itemSpacing;
 
-    // We've excceeded the max height, split the popup into columns.
-    if (height > limits->bottom - limits->top)
+    // We've excceeded the max height, split the popup into columns (height is in layout
+    // units, the limits in screen pixels).
+    if (height * scale > limits->bottom - limits->top)
     {
-        int columns = (height - this->padding.top - this->padding.bottom)/(limits->bottom - limits->top - this->padding.top - this->padding.bottom) + 1;
+        int columns = (height - this->padding.top - this->padding.bottom)/(int((limits->bottom - limits->top) / scale) - this->padding.top - this->padding.bottom) + 1;
         int columnWidth = width;
         width = columnWidth * columns + this->itemSpacing*(columns - 1);
         height = this->padding.top;
@@ -319,8 +327,9 @@ void Popup::Size(LPRECT limits)
         item->SetWidth(itemWidth);
     }
 
-    // Size the main window
-    mWindow->Resize((float)width, (float)height);
+    // Size the main window: the items are laid out in layout units, the window in screen
+    // pixels at the scale of the monitor it opens on.
+    mWindow->Resize(width * scale, height * scale);
     this->sized = true;
 }
 
@@ -374,7 +383,8 @@ void Popup::Place(LPRECT position)
       limits = monInfo.GetMonitor(monInfo.MonitorFromRECT(*position)).workArea;
     }
 
-    if (!this->sized) {
+    // Sized again when it opens on a monitor of another scale.
+    if (!this->sized || Scale::ForRect(limits) != mSizedScale) {
         Size(&limits);
     }
 

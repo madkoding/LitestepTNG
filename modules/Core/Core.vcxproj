@@ -173,6 +173,7 @@
     <ClCompile Include="TextFunctions.cpp" />
     <ClCompile Include="GpuMeter.cpp" />
     <ClCompile Include="MediaControl.cpp" />
+    <ClCompile Include="ScaleSetting.cpp" />
     <ClCompile Include="WindowRegistrar.cpp" />
   </ItemGroup>
   <ItemGroup>

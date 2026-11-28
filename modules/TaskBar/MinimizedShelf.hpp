@@ -101,7 +101,9 @@ private:
 
   bool Accepts(HWND window) const;
   // The thumbnail's window rectangle (screen) for this window, from its task button.
-  bool ComputeRect(HWND window, HTHUMBNAIL thumbnail, RECT &rect, bool *atBottom = nullptr) const;
+  // padding: out, the padding in screen pixels (the theme's Padding at that monitor's scale).
+  bool ComputeRect(HWND window, HTHUMBNAIL thumbnail, RECT &rect, bool *atBottom = nullptr,
+    int *padding = nullptr) const;
   // Lets a thumbnail leave with its animation instead of deleting it at once.
   void Retire(std::unique_ptr<Thumb> thumb);
   // Deletes the thumbnails whose exit animation is over.

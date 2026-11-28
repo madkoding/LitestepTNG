@@ -5,6 +5,7 @@
  *  Draws a thumbnail of some window.
  *  
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+#include "Scale.hpp"
 #include "../ModuleKit/LiteStep.h"
 #include "WindowThumbnail.hpp"
 #include <dwmapi.h>
@@ -55,19 +56,27 @@ void WindowThumbnail::Show(HWND hwnd, LPRECT position)
         MonitorInfo &monitorInfo = nCore::FetchMonitorInfo();
         const MonitorInfo::Monitor &monitor = monitorInfo.GetMonitor(
           monitorInfo.MonitorFromRECT(*position));
+        // position is in screen pixels; the theme's sizes are layout units at that monitor's
+        // UI scale.
+        const float ui = Scale::ForRect(*position);
+        const RECT offset = { LONG(this->offset.left * ui), LONG(this->offset.top * ui),
+          LONG(this->offset.right * ui), LONG(this->offset.bottom * ui) };
+        const int distanceFromButton = int(this->distanceFromButton * ui);
+        const int maxWidthPx = int(this->maxWidth * ui);
+        const int maxHeightPx = int(this->maxHeight * ui);
         switch (this->position)
         {
         default:
         case TOP:
         case BOTTOM:
             {
-                maxWidth = (this->sizeToButton ? position->right - position->left : this->maxWidth) - this->offset.left - this->offset.right;
-                maxHeight = (this->maxHeight - this->offset.top - this->offset.bottom);
+                maxWidth = (this->sizeToButton ? position->right - position->left : maxWidthPx) - offset.left - offset.right;
+                maxHeight = (maxHeightPx - offset.top - offset.bottom);
                 scale = min(maxWidth/(double)sourceSize.cx, maxHeight/(double)sourceSize.cy);
-                width = int(scale*sourceSize.cx) + this->offset.left + this->offset.right;
-                height = int(scale*sourceSize.cy) + this->offset.top + this->offset.bottom;
+                width = int(scale*sourceSize.cx) + offset.left + offset.right;
+                height = int(scale*sourceSize.cy) + offset.top + offset.bottom;
                 x = position->left + (position->right - position->left - width)/2;
-                y = this->position == BOTTOM ? position->bottom + this->distanceFromButton : position->top - height - this->distanceFromButton;
+                y = this->position == BOTTOM ? position->bottom + distanceFromButton : position->top - height - distanceFromButton;
 
                 // Ensure that the entire preview is on the same monitor as the button.
                 x = Clamp(monitor.rect.left, (long)x, monitor.rect.right - width);
@@ -77,13 +86,13 @@ void WindowThumbnail::Show(HWND hwnd, LPRECT position)
         case LEFT:
         case RIGHT:
             {
-                maxWidth = this->maxWidth - this->offset.left - this->offset.right;
-                maxHeight = (this->sizeToButton ? position->bottom - position->top : this->maxHeight) - this->offset.top - this->offset.bottom;
+                maxWidth = maxWidthPx - offset.left - offset.right;
+                maxHeight = (this->sizeToButton ? position->bottom - position->top : maxHeightPx) - offset.top - offset.bottom;
                 scale = min(maxWidth/(double)sourceSize.cx, maxHeight/(double)sourceSize.cy);
-                width = int(scale*sourceSize.cx) + this->offset.left + this->offset.right;
-                height = int(scale*sourceSize.cy) + this->offset.top + this->offset.bottom;
+                width = int(scale*sourceSize.cx) + offset.left + offset.right;
+                height = int(scale*sourceSize.cy) + offset.top + offset.bottom;
                 y = position->top;
-                x = this->position == LEFT ? position->left - width - this->distanceFromButton : position->right + this->distanceFromButton;
+                x = this->position == LEFT ? position->left - width - distanceFromButton : position->right + distanceFromButton;
 
                 // Ensure that the entire preview is on the same monitor as the button.
                 y = Clamp(monitor.rect.top, (long)y, monitor.rect.bottom - height);
@@ -206,10 +215,12 @@ LRESULT WINAPI WindowThumbnail::HandleMessage(HWND window, UINT message, WPARAM 
         {
             DWM_THUMBNAIL_PROPERTIES properties;
             properties.dwFlags = DWM_TNP_RECTDESTINATION;
-            properties.rcDestination.left = this->offset.left;
-            properties.rcDestination.right = LOWORD(lParam) - this->offset.right;
-            properties.rcDestination.top = this->offset.top;
-            properties.rcDestination.bottom = HIWORD(lParam) - this->offset.bottom;
+            // The client size is in screen pixels; the offsets are layout units.
+            const float ui = mWindow->GetScale();
+            properties.rcDestination.left = LONG(this->offset.left * ui);
+            properties.rcDestination.right = LOWORD(lParam) - LONG(this->offset.right * ui);
+            properties.rcDestination.top = LONG(this->offset.top * ui);
+            properties.rcDestination.bottom = HIWORD(lParam) - LONG(this->offset.bottom * ui);
             DwmUpdateThumbnailProperties(this->thumbnailHandle, &properties);
         }
         return 0;

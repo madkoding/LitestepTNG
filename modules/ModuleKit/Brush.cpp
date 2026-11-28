@@ -463,11 +463,50 @@ HRESULT Brush::LoadImageFile(ID2D1RenderTarget *renderTarget, LPCTSTR image, ID2
       hr = converter->Initialize(wicBitmap, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone,
         nullptr, 0.f, WICBitmapPaletteTypeMedianCut);
     }
-    if (SUCCEEDED(hr)) {
+    // ImageInterpolation Auto at a fractional scale (125-175 %): the picture is first enlarged
+    // by a whole number with nearest-neighbour, at that many times the DPI (so its size in
+    // layout units does not change); Direct2D then only shrinks it smoothly. Pixel art keeps
+    // its edges instead of being smeared by a smooth enlargement.
+    FLOAT rtDpiX = 96.0f, rtDpiY = 96.0f;
+    renderTarget->GetDpi(&rtDpiX, &rtDpiY);
+    const float rtScale = rtDpiX / 96.0f;
+    const bool autoMode = this->brushSettings != nullptr &&
+      _wcsicmp(this->brushSettings->imageInterpolation, L"Auto") == 0;
+    IWICBitmapScaler *sharpScaler = nullptr;
+    IWICFormatConverter *sharpConverter = nullptr;
+    if (SUCCEEDED(hr) && autoMode && rtScale > 1.0f && rtScale != floorf(rtScale)) {
+      const UINT factor = UINT(ceilf(rtScale));
+      UINT w = 0, h = 0;
+      if (SUCCEEDED(converter->GetSize(&w, &h)) && w > 0 && h > 0 &&
+          SUCCEEDED(factory->CreateBitmapScaler(&sharpScaler)) &&
+          SUCCEEDED(sharpScaler->Initialize(converter, w * factor, h * factor, WICBitmapInterpolationModeNearestNeighbor)) &&
+          SUCCEEDED(factory->CreateFormatConverter(&sharpConverter)) &&
+          SUCCEEDED(sharpConverter->Initialize(sharpScaler, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone,
+            nullptr, 0.f, WICBitmapPaletteTypeMedianCut))) {
+        D2D1_BITMAP_PROPERTIES properties = D2D1::BitmapProperties(
+          D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
+          96.0f * factor, 96.0f * factor);
+        hr = renderTarget->CreateBitmapFromWicBitmap(sharpConverter, &properties, &bitmap);
+      }
+    }
+    if (SUCCEEDED(hr) && bitmap == nullptr) {
       hr = renderTarget->CreateBitmapFromWicBitmap(converter, nullptr, &bitmap);
     }
+    SAFERELEASE(sharpConverter);
+    SAFERELEASE(sharpScaler);
     if (SUCCEEDED(hr)) {
       hr = renderTarget->CreateBitmapBrush(bitmap, reinterpret_cast<ID2D1BitmapBrush**>(brush));
+    }
+    if (SUCCEEDED(hr) && this->brushSettings != nullptr) {
+      // The render target's DPI is 96 * the UI scale.
+      FLOAT dpiX = 96.0f, dpiY = 96.0f;
+      renderTarget->GetDpi(&dpiX, &dpiY);
+      const float scale = dpiX / 96.0f;
+      const LPCWSTR mode = this->brushSettings->imageInterpolation;
+      const bool wholeScale = scale >= 2.0f && scale == floorf(scale);
+      if (_wcsicmp(mode, L"Nearest") == 0 || (_wcsicmp(mode, L"Auto") == 0 && wholeScale)) {
+        reinterpret_cast<ID2D1BitmapBrush*>(*brush)->SetInterpolationMode(D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+      }
     }
 
     DeleteObject(hBitmap);

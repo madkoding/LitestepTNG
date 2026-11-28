@@ -22,6 +22,9 @@ public:
 
 public:
   float Evaluate(float parentLength /*, float dpi */);
+  // For a top-level window: the pixel term is in layout units, multiplied by the UI scale;
+  // the percent term measures the parent (the monitor) in physical pixels.
+  float Evaluate(float parentLength, float scale);
   static bool Parse(LPCWSTR distanceString, Distance &out);
 
 private:

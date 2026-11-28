@@ -8,6 +8,7 @@
 #include "Factories.h"
 #include "FrameClock.hpp"
 #include "LSModule.hpp"
+#include "Scale.hpp"
 #include "Window.hpp"
 
 #include "../CoreCom/Core.h"
@@ -65,6 +66,8 @@ bool LSModule::Initialize(HWND parent, HINSTANCE instance, PWNDCLASSEX customMes
   HRESULT hr;
 
   this->parent = parent;
+  // A DLL kept loaded across a recycle keeps its statics: read LSScale / the registry again.
+  Scale::Reload();
   this->instance = instance;
 
   if (FAILED(hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE))) {

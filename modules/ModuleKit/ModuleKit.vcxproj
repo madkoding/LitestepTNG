@@ -27,6 +27,8 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Scale.hpp" />
+    <ClInclude Include="ScaleLogic.h" />
     <ClInclude Include="Balloon.hpp" />
     <ClInclude Include="BinaryColorVal.hpp" />
     <ClInclude Include="Brush.hpp" />
@@ -102,6 +104,8 @@
     <ClCompile Include="Window.cpp" />
     <ClCompile Include="Overlay.cpp" />
     <ClCompile Include="State.cpp" />
+    <ClCompile Include="Scale.cpp" />
+    <ClCompile Include="ScaleLogic.cpp" />
     <ClCompile Include="ShadowWindow.cpp" />
     <ClCompile Include="DropShadow.cpp" />
     <ClCompile Include="ShapeMask.cpp" />

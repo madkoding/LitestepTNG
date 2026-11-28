@@ -135,7 +135,8 @@ void NotificationBox::Place(float x, float y, int moveDuration) {
     if (mWindow->IsVisible() && moveDuration > 0) {
       // The others close up when one leaves: they slide to their new place.
       const D2D1_SIZE_F size = mWindow->GetSize();
-      mWindow->SetAnimation(Distance(x), Distance(y), Distance(size.width), Distance(size.height),
+      // Screen pixels: the float overload keeps them so at any UI scale.
+      mWindow->SetAnimation(x, y, size.width, size.height,
         moveDuration, Easing::Type::Cubic);
     } else {
       mWindow->Move(x, y);
