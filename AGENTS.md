@@ -1180,10 +1180,15 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
     title here, so the test window writes its handle to a log; and the thumbnail to click is
     the one that was not there before the test window, never "the rightmost" (a first
     attempt restored one of the user's windows that way).
-  - Not provoked, and left to the user because they need the keyboard or take the focus away:
+  - Not provoked yet:
     the keyboard-hook hotkeys (the hook ignores injected keys: Win+Shift+1..4,
-    Win+Ctrl+arrows, Win+Shift+S need a real key press) and the late icon reply after Alt+Tab
-    (showing the switcher takes the foreground and hiding it activates another window).
+    Win+Ctrl+arrows, Win+Shift+S need a real key press), and the late icon reply after
+    Alt+Tab. For the second there is `tools/tests/manual/alt-tab-late-icon.ps1`: with a hung
+    window in the list it shows the switcher and hides it at once, twice (the second switch
+    returns to the window that was active), then ends the hung program, which delivers the
+    pending replies. It takes the foreground, so it only runs after `-IdleSeconds` without
+    keyboard or mouse; on 2026-11-28 the machine was in use for the whole wait both times
+    and it did not run. Run it when the machine is free.
 - **StartMenu `.icon=` parsing:** `StartMenu/ModuleEntry.cpp` now parses a leading
   `.icon="file,idx"` token on menu entries (previously only nPopup did), passing the icon to
   Command/Folder items.
