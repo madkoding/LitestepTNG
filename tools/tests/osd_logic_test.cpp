@@ -61,6 +61,9 @@ static void TestFormat() {
   CHECK(FormatLevel(L"VOLUMEN", 58) == L"VOLUMEN 58 %");
   CHECK(FormatLevel(L"BRILLO", -1) == L"BRILLO --");
   CHECK(FormatLevel(L"BRILLO", 0) == L"BRILLO 0 %");
+  // Desktops are numbered from 1 on screen; VWM counts from 0.
+  CHECK(FormatDesktop(L"ESCRITORIO", 0) == L"ESCRITORIO 1");
+  CHECK(FormatDesktop(L"ESCRITORIO", 3) == L"ESCRITORIO 4");
 }
 
 int main() {

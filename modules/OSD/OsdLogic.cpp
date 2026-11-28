@@ -98,3 +98,8 @@ std::wstring OsdLogic::FormatLevel(const std::wstring &label, int percent) {
   }
   return label + L" " + std::to_wstring(percent) + L" %";
 }
+
+
+std::wstring OsdLogic::FormatDesktop(const std::wstring &label, int desk) {
+  return label + L" " + std::to_wstring(desk + 1);
+}

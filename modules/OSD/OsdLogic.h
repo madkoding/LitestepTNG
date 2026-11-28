@@ -33,4 +33,7 @@ namespace OsdLogic {
 
   // "VOLUMEN 58 %"; a negative percent (not available) gives "BRILLO --".
   std::wstring FormatLevel(const std::wstring &label, int percent);
+
+  // "ESCRITORIO 2" for zero-based desktop 1 (VWM counts from 0, people from 1).
+  std::wstring FormatDesktop(const std::wstring &label, int desk);
 }

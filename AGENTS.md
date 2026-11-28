@@ -847,8 +847,16 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
     message that makes the other modules restack their windows behind a fullscreen app.
   - **A change during the exit animation** is shown again when it ends (`WM_OSD_HIDDEN`):
     ModuleKit cannot cancel `HideAnimated`.
-  - Texts: `OSDVolumeText` / `OSDMuteText` / `OSDBrightnessText` in `config\texts.rc` from
-    `TxtVolume` / `TxtMute` / `TxtBrightness`. Bangs `!OSDShow "text"`, `!OSDHide`.
+  - **Desktop** (`OSDShowDesktop`, false in the module, true in every theme's `osd.rc`): after a
+    nVWM switch, `ESCRITORIO 2` above the tray. nVWM posts the registered message
+    `LiteStepTNG.VWMDesktopChanged` (`modules\Utilities\VWMMessages.h`; wParam = zero-based
+    desktop, lParam = count) to LiteStep's main window, which forwards any message >= `WM_USER`
+    to the modules that registered it with `LM_REGISTERMESSAGE`; OSD puts the number into its
+    `gLSMessages` before `gLSModule.Initialize`. Not sent on gather (load/unload). Checked by
+    posting that message to `TApplication`/`LiteStep` (no switch, so no window moved).
+  - Texts: `OSDVolumeText` / `OSDMuteText` / `OSDBrightnessText` / `OSDDesktopText` in
+    `config\texts.rc` from `TxtVolume` / `TxtMute` / `TxtBrightness` / `TxtDesktop`. Bangs
+    `!OSDShow "text"`, `!OSDHide`.
   - The pure logic (`OsdLogic.cpp`) is std-only and tested by `test_osd_logic.py` (g++ or
     `zig c++`, like the module resolver); `smoke-test.ps1` checks `!OSDShow`.
   - Verified on screen: keys up/down/mute, a 20-change burst from another process (text ended

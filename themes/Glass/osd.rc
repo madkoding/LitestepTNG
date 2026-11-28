@@ -7,6 +7,8 @@
 ; ==============================================================================
 OSDDuration 1500
 OSDBrightnessBottom 120
+; Show the virtual desktop (nVWM) after a switch: "DESKTOP 2".
+OSDShowDesktop true
 
 ; Above the tray dock (TrayDockX 100%-460, width 320: right edge at 100%-140).
 OSDX 100%-140-360

@@ -12,6 +12,8 @@
 //   OSDVolumeText / OSDMuteText / OSDBrightnessText  the labels (config\texts.rc: $Txt...$)
 //   OSDVolumeWhenExplorer  also show volume changes when Explorer is the shell (false: it
 //                          shows its own indicator for the keys)
+//   OSDShowDesktop       show the new virtual desktop (nVWM) when it changes (false)
+//   OSDDesktopText       its label (config\texts.rc: $TxtDesktop$)
 //
 // Bangs: !OSDShow "text", !OSDHide,
 //        !OSDBrightness <+n | -n | n> (the monitor under the mouse; "all <...>" = every
@@ -22,6 +24,7 @@
 //-------------------------------------------------------------------------------------------------
 #include "../ModuleKit/LiteStep.h"
 #include "../ModuleKit/LSModule.hpp"
+#include "../Utilities/VWMMessages.h"
 
 #include "Brightness.hpp"
 #include "Messages.h"
@@ -39,13 +42,14 @@
 // The LSModule class.
 LSModule gLSModule(TEXT(MODULE_NAME), TEXT(MODULE_AUTHOR), MakeVersion(MODULE_VERSION));
 
-// The messages we want from the core. No fullscreen messages: see above.
-static UINT gLSMessages[] = { LM_GETREVID, LM_REFRESH, 0 };
+// The messages we want from the core. No fullscreen messages: see above. The third one is
+// nVWM's registered desktop message, whose number is only known at run time (initModuleW).
+static UINT gLSMessages[] = { LM_GETREVID, LM_REFRESH, 0, 0 };
 
 static std::unique_ptr<OsdWindow> sOsd;
 
-static std::wstring sVolumeText, sMuteText, sBrightnessText;
-static bool sVolumeWhenExplorer;
+static std::wstring sVolumeText, sMuteText, sBrightnessText, sDesktopText;
+static bool sVolumeWhenExplorer, sShowDesktop;
 
 // The last volume shown, so an event that changes neither (balance, one channel) shows nothing.
 static int sLastPercent = -1;
@@ -62,6 +66,9 @@ static void LoadSettings() {
   settings.GetString(L"BrightnessText", buffer, _countof(buffer), L"Brightness");
   sBrightnessText = buffer;
   sVolumeWhenExplorer = settings.GetBool(L"VolumeWhenExplorer", false);
+  settings.GetString(L"DesktopText", buffer, _countof(buffer), L"Desktop");
+  sDesktopText = buffer;
+  sShowDesktop = settings.GetBool(L"ShowDesktop", false);
 }
 
 
@@ -149,6 +156,9 @@ static void HideBang(HWND, LPCWSTR) {
 /// Called by the LiteStep core when this module is loaded.
 /// </summary>
 EXPORT_CDECL(int) initModuleW(HWND parent, HINSTANCE instance, LPCWSTR /* path */) {
+  // Before Initialize: creating the message window registers gLSMessages.
+  gLSMessages[2] = VWMDesktopChangedMessage();
+
   if (!gLSModule.Initialize(parent, instance)) {
     return 1;
   }
@@ -210,6 +220,14 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
     // The skin or the language may have changed.
     LoadSettings();
     sOsd.reset(new OsdWindow());
+    return 0;
+  }
+
+  if (message == VWMDesktopChangedMessage()) {
+    if (sOsd && sShowDesktop) {
+      std::wstring text = OsdLogic::FormatDesktop(sDesktopText, int(wParam));
+      sOsd->ShowText(text.c_str(), OsdWindow::Where::Tray);
+    }
     return 0;
   }
   return DefWindowProc(window, message, wParam, lParam);

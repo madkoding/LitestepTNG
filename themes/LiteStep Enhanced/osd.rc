@@ -8,6 +8,8 @@
 OSDDuration 1500
 ; Brillo: px entre el OSD y el borde inferior del area de trabajo de su monitor.
 OSDBrightnessBottom 120
+; Al cambiar de escritorio virtual (nVWM) muestra cual es: "ESCRITORIO 2".
+OSDShowDesktop true
 
 ; Encima del tray (MTrayX 100%-204, MTrayY 100%-51), alineado a su borde derecho,
 ; que es fijo: el tray crece hacia la izquierda.

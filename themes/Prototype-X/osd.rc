@@ -8,6 +8,8 @@
 ; ==============================================================================
 OSDDuration 1500
 OSDBrightnessBottom 120
+; Show the virtual desktop (nVWM) after a switch: "DESKTOP 2".
+OSDShowDesktop true
 
 ; Below the tray (PXTrayX 100%-300, height 26), right edges aligned.
 OSDX 100%-360-8
