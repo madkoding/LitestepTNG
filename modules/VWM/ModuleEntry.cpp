@@ -22,9 +22,12 @@
 //          VWMTransition <bool>        slide-and-fade effect when switching (default true)
 //          VWMTransitionDuration <ms>  default 200
 //          VWMTransitionDistance <px>  how far the old desktop slides, default 120
+// After a switch it sends "LiteStepTNG.VWMDesktopChanged" (Utilities\VWMMessages.h) to the
+// modules that registered for it; nOSD shows the new desktop with it.
 //-------------------------------------------------------------------------------------------------
 #include "../ModuleKit/LiteStep.h"
 #include "../ModuleKit/LSModule.hpp"
+#include "../Utilities/VWMMessages.h"
 #include "../Utilities/WindowActivation.h"
 
 #include "Transition.h"
@@ -206,6 +209,10 @@ static void SwitchTo(int desk, bool activate) {
   if (LiteStep::GetRCLine(key, command, _countof(command), L"") && command[0] != L'\0') {
     LiteStep::LSExecute(nullptr, command, SW_SHOWNORMAL);
   }
+
+  // Posted, not sent: the modules that listen (nOSD) run after the switch has finished.
+  PostMessageW(LiteStep::GetLitestepWnd(), VWMDesktopChangedMessage(), WPARAM(desk),
+    LPARAM(sDeskCount));
 }
 
 

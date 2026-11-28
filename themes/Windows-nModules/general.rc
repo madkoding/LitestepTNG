@@ -18,6 +18,7 @@ LoadModule $LiteStepDir$Label.dll
 LoadModule $LiteStepDir$Clock.dll
 LoadModule $LiteStepDir$StartMenu.dll
 LoadModule $LiteStepDir$Notify.dll
+LoadModule $LiteStepDir$OSD.dll
 LoadModule $LiteStepDir$VWM.dll
 LoadModule $LiteStepDir$Calendar.dll
 LoadModule $LiteStepDir$Panels.dll
@@ -50,6 +51,8 @@ VWMDesk3Command !nLabelSetText DesktopIndicator "$TxtDesktop$ 3"
 *HotKey WIN V !PopupDesktops
 *HotKey WINCTRL LEFT !VWMPrev
 *HotKey WINCTRL RIGHT !VWMNext
+*HotKey CTRLALT LEFT !VWMPrev
+*HotKey CTRLALT RIGHT !VWMNext
 *HotKey ALT OEM_3 !TaskSwitch
 ; desktop clicks (right: context menu, middle: start menu) and the shared hotkeys
 include "$LiteStepDir$config\hotkeys.rc"

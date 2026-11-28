@@ -36,6 +36,7 @@ modules/           the nModules module DLLs (see list below)
   HotKey/ VWM/ Icon/ Panels/ Wallpaper/ MediaInfo/ Calendar/ TaskSwitcher/
   External/        third-party (v8, etc.)
   Notify/          nNotify: Windows notifications as boxes on the desktop
+  OSD/             nOSD: volume and brightness on-screen display
   Frames/          nFrames: skinned frames around other programs' windows (experimental)
   Utilities/       headers shared by modules (WindowActivation.h: forcing the foreground)
 utility/           logger etc.
@@ -549,7 +550,7 @@ manifest and the plan only describe and report.
   it after). A regional code there (`pt-BR`) works: when an included file such as
   `lang\pt-BR.rc` does not exist, lsapi reads `lang\pt.rc` (`BaseLanguageFile` in
   `SettingsFileParser.cpp`; `rc_effective.py` and Core's month names do the same).
-- Texts: `lang\<code>.rc`, one `Txt<Name> "<text>"` per text (76 today), included by step.rc
+- Texts: `lang\<code>.rc`, one `Txt<Name> "<text>"` per text (78 today), included by step.rc
   before the theme, English after it (a missing text shows in English). Themes and
   `config\menus` write `"$TxtExplorer$"` etc., never literal words; product names
   (Word, Firefox…) and CPU/GPU/RAM/VRAM are not translated. `config\texts.rc`, included after
@@ -609,8 +610,8 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
   Core now registers it (`MediaControl::HandleAppCommand`): volume up/down use the device's
   step (`VolumeStepUp/Down`, 2 %), mute toggles, play/pause/stop/next/prev go to the media
   queue. It does nothing when `GetShellWindow()` belongs to explorer.exe, which handles them
-  itself (checked on every key, so a session handed over by `!Quit` is followed). There is no
-  volume OSD. Checked with `keybd_event(VK_VOLUME_UP...)`: 56 % -> 58 % -> 56 %, mute on/off;
+  itself (checked on every key, so a session handed over by `!Quit` is followed). The
+  feedback on screen is the OSD module's (below). Checked with `keybd_event(VK_VOLUME_UP...)`: 56 % -> 58 % -> 56 %, mute on/off;
   a test window registered with `RegisterShellHookWindow` shows the `APPCOMMAND` codes.
 - **Media player rotation (Core):** `*MediaPlayer <Name> "<exe | shell:AppsFolder\id>" [match]`
   lines list the players in rotation order; only installed ones are kept (several lines
@@ -821,6 +822,58 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
   the dark box stretches. Glass, Windows-nModules and Prototype-X keep grow-only: their tray
   sits next to the taskbar inside the bar, and shrinking would leave a gap. Checked with
   three `NotifyIcon`s from a test process: 212 px, 254 px with them, 212 px after.
+- **On-screen display (new module `modules/OSD`, `OSD.dll`; 2026-11-28):** large white shadowed
+  text (`VOLUMEN 58 %`, `SILENCIO`, `BRILLO 40 %`) that shows on a change and hides after
+  `OSDDuration` ms (1500). Spec and plan: `docs\superpowers\specs\2026-11-28-osd-design.md`,
+  `docs\superpowers\plans\2026-11-28-osd.md`. One top-level window, prefix `OSD`, styled by each
+  theme's `osd.rc` (included after `notify.rc`).
+  - **Volume** (`VolumeWatcher.cpp`): `IAudioEndpointVolumeCallback` on the default render
+    endpoint plus `IMMNotificationClient` to follow a device change; any change shows (keys,
+    the theme's slider, Windows' mixer, other programs), above the tray at the theme's
+    `OSDX/OSDY`. The callbacks only post (`WM_OSD_VOLUME`); attaching runs on the UI thread. An
+    event that changes neither level nor mute shows nothing. With explorer.exe owning the shell
+    window it shows nothing (`OSDVolumeWhenExplorer false`): Explorer has its own indicator.
+  - **Brightness** (`Brightness.cpp`): `!OSDBrightness <+n | -n | n | all ...>` on the monitor
+    under the mouse; `config\hotkeys.rc` binds Ctrl+Alt+PageUp / PageDown to +10 / -10. A worker
+    thread applies it through DDC/CI (dxva2; slow, tens to hundreds of ms) or, only for a
+    built-in panel (`QueryDisplayConfig` output technology internal/embedded), WMI
+    `WmiSetBrightness`; requests still queued for a monitor merge (`OsdLogic::Merge`). The OSD
+    shows centred `OSDBrightnessBottom` px (120) above that monitor's work-area bottom; a monitor
+    that answers neither shows `BRILLO --`. A WMI `WmiMonitorBrightnessEvent` subscription shows
+    a laptop's own key changes (fails quietly on desktops; not shown while Explorer is the
+    shell, which has its own indicator). It is semisynchronous and owned by the worker, which
+    polls it every 250 ms: an asynchronous sink on the UI thread could be called back by WMI
+    after the DLL is unloaded (review finding; not reproducible on this desktop). Two DDC/CI clients at once collide:
+    a read from another program right after a write fails (err 203) and the write can be lost;
+    LiteStep alone did not lose any (ten `+1` in a burst ended exactly +10).
+  - **Over fullscreen apps:** the module does not subscribe to `LM_FULLSCREENACTIVATED`, the
+    message that makes the other modules restack their windows behind a fullscreen app.
+  - **A change during the exit animation** is shown again when it ends (`WM_OSD_HIDDEN`):
+    ModuleKit cannot cancel `HideAnimated`.
+  - **The mouse goes through it:** ModuleKit's `ClickThrough` only routes input between child
+    windows; a top-level window still takes every click in its rectangle. `OsdWindow` adds
+    `WS_EX_LAYERED | WS_EX_TRANSPARENT` itself (smoke check "the OSD lets the mouse through").
+    Cost measured with a 100-change volume flood: one UI-thread stall of ~88 ms when the OSD
+    appears (was ~23 ms without the layered style); updates while visible stay fast (one paint
+    per update under `Window::UpdateLock`, no re-placing when the position is unchanged).
+    Gotcha: `Window::SetText` without `evaluateText` only stores the text and does not repaint;
+    dropping the `Repaint()` after it left a visible OSD showing its first text (desktop 2 on
+    every switch). Smoke check "the visible OSD paints a new text".
+  - **Desktop** (`OSDShowDesktop`, false in the module, true in every theme's `osd.rc`): after a
+    nVWM switch, `ESCRITORIO 2` above the tray. nVWM posts the registered message
+    `LiteStepTNG.VWMDesktopChanged` (`modules\Utilities\VWMMessages.h`; wParam = zero-based
+    desktop, lParam = count) to LiteStep's main window, which forwards any message >= `WM_USER`
+    to the modules that registered it with `LM_REGISTERMESSAGE`; OSD puts the number into its
+    `gLSMessages` before `gLSModule.Initialize`. Not sent on gather (load/unload). Checked by
+    posting that message to `TApplication`/`LiteStep` (no switch, so no window moved).
+  - Texts: `OSDVolumeText` / `OSDMuteText` / `OSDBrightnessText` / `OSDDesktopText` in
+    `config\texts.rc` from `TxtVolume` / `TxtMute` / `TxtBrightness` / `TxtDesktop`. Bangs
+    `!OSDShow "text"`, `!OSDHide`.
+  - The pure logic (`OsdLogic.cpp`) is std-only and tested by `test_osd_logic.py` (g++ or
+    `zig c++`, like the module resolver); `smoke-test.ps1` checks `!OSDShow`.
+  - Verified on screen: keys up/down/mute, a 20-change burst from another process (text ended
+    on the final value), brightness +10/-10 on the primary monitor (all three monitors here
+    answer DDC/CI), `!Recycle` twice during a brightness burst.
 - **The volume icon (SysTray, `TrayIcon.cpp`):** the tray service loads `stobject.dll`'s
   service object inside litestep, and it adds Windows' legacy icons from DLLs in litestep's own
   process: Bluetooth (`bthprops.cpl`, works) and volume (`SndVolSSO.dll`, whose click handler

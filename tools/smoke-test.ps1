@@ -39,6 +39,21 @@ public static class Smoke {
     return found;
   }
   public static RECT Rect(IntPtr h) { RECT r; GetWindowRect(h, out r); return r; }
+
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+  public struct POINT { public int X, Y; }
+  // True when a click in the middle of the first visible window of this class goes to
+  // something else: the window lets the mouse through.
+  public static bool ClickThrough(string cls, string title) {
+    IntPtr h = IntPtr.Zero;
+    while ((h = FindWindowEx(IntPtr.Zero, h, cls, title)) != IntPtr.Zero) {
+      if (!IsWindowVisible(h)) continue;
+      RECT r; GetWindowRect(h, out r);
+      POINT p; p.X = (r.L + r.R) / 2; p.Y = (r.T + r.B) / 2;
+      return WindowFromPoint(p) != h;
+    }
+    return false;
+  }
   public static long DeskTag(IntPtr h) { return GetProp(h, "LSVWMDesk").ToInt64(); }
 
   // True if a frame bar sits over the top edge of this window.
@@ -123,6 +138,34 @@ if ($loaded -contains 'Notify.dll') {
     $shown = [Smoke]::Windows('LSNotifyDrawable', 'NotifyBox').Count
     Bang '!NotifyClear test'
     Check '!NotifyClear test removes the test box' (Wait-Until { [Smoke]::Windows('LSNotifyDrawable', 'NotifyBox').Count -lt $shown })
+}
+
+# --- on-screen display -----------------------------------------------------------
+# Started without Bang's pause: the OSD hides by itself after OSDDuration (1.5 s).
+if ($loaded -contains 'OSD.dll') {
+    Start-Process (Join-Path $LiteStepDir 'litestep.exe') -ArgumentList '!OSDShow "smoke"'
+    Check '!OSDShow shows the OSD' (Wait-Until { [Smoke]::Windows('LSOSDDrawable', 'OSD').Count -gt 0 })
+    Check 'the OSD lets the mouse through' ([Smoke]::ClickThrough('LSOSDDrawable', 'OSD'))
+    # A new text while it is visible must be painted (SetText alone does not repaint).
+    Add-Type -AssemblyName System.Drawing
+    function Grab-Osd {
+        $r = [Smoke]::Windows('LSOSDDrawable', 'OSD')[0]
+        $bmp = New-Object System.Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
+        $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size); $g.Dispose()
+        $bmp
+    }
+    $before = Grab-Osd
+    Start-Process (Join-Path $LiteStepDir 'litestep.exe') -ArgumentList '!OSDShow "WWWWWWWWW"'
+    Start-Sleep -Milliseconds 400
+    $after = Grab-Osd
+    $changed = 0
+    for ($x = 0; $x -lt [Math]::Min($before.Width, $after.Width); $x += 2) {
+        for ($y = 0; $y -lt [Math]::Min($before.Height, $after.Height); $y += 2) {
+            if ($before.GetPixel($x, $y).ToArgb() -ne $after.GetPixel($x, $y).ToArgb()) { $changed++ }
+        }
+    }
+    Check 'the visible OSD paints a new text' ($changed -ge 50) "$changed pixels changed"
+    Check 'the OSD hides by itself' (Wait-Until { [Smoke]::Windows('LSOSDDrawable', 'OSD').Count -eq 0 })
 }
 
 # --- window frames and sending a window to another desktop --------------------------

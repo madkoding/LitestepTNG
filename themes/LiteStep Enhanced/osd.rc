@@ -1,0 +1,36 @@
+; ==============================================================================
+;  OSD (OSD.dll)
+;  Estados en letras grandes sobre el tray: volumen y silencio con cualquier cambio,
+;  y brillo (Ctrl+Alt+RePag / AvPag) centrado abajo en el monitor que cambio.
+;  Se oculta solo tras OSDDuration ms.
+;  Probar:  !OSDShow "VOLUMEN 58 %"
+; ==============================================================================
+OSDDuration 1500
+; Brillo: px entre el OSD y el borde inferior del area de trabajo de su monitor.
+OSDBrightnessBottom 120
+; Al cambiar de escritorio virtual (nVWM) muestra cual es: "ESCRITORIO 2".
+OSDShowDesktop true
+
+; Encima del tray (MTrayX 100%-204, MTrayY 100%-51), alineado a su borde derecho,
+; que es fijo: el tray crece hacia la izquierda.
+OSDX 100%-320
+OSDY 100%-51-48-6
+OSDWidth 316
+OSDHeight 48
+; La fuente pixel del tema solo es nitida en multiplos de 8, sin suavizado.
+OSDFont $MMClockFont$
+OSDFontSize 32
+OSDTextAntiAliasMode Aliased
+OSDFontColor #FFFFFFFF
+OSDTextAlign Right
+OSDTextVerticalAlign Middle
+OSDTextShadowColor #DD000000
+OSDTextShadowOffsetX 2
+OSDTextShadowOffsetY 2
+OSDTextShadowBlur 3
+OSDColor #00000000
+OSDShadowPreset none
+OSDShowAnimationDuration 150
+OSDShowAnimationOffset 8
+OSDHideAnimationDuration 250
+OSDHideAnimationOffset 8
