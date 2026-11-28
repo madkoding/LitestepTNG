@@ -840,13 +840,22 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
     `WmiSetBrightness`; requests still queued for a monitor merge (`OsdLogic::Merge`). The OSD
     shows centred `OSDBrightnessBottom` px (120) above that monitor's work-area bottom; a monitor
     that answers neither shows `BRILLO --`. A WMI `WmiMonitorBrightnessEvent` subscription shows
-    a laptop's own key changes (fails quietly on desktops). Two DDC/CI clients at once collide:
+    a laptop's own key changes (fails quietly on desktops; not shown while Explorer is the
+    shell, which has its own indicator). It is semisynchronous and owned by the worker, which
+    polls it every 250 ms: an asynchronous sink on the UI thread could be called back by WMI
+    after the DLL is unloaded (review finding; not reproducible on this desktop). Two DDC/CI clients at once collide:
     a read from another program right after a write fails (err 203) and the write can be lost;
     LiteStep alone did not lose any (ten `+1` in a burst ended exactly +10).
   - **Over fullscreen apps:** the module does not subscribe to `LM_FULLSCREENACTIVATED`, the
     message that makes the other modules restack their windows behind a fullscreen app.
   - **A change during the exit animation** is shown again when it ends (`WM_OSD_HIDDEN`):
     ModuleKit cannot cancel `HideAnimated`.
+  - **The mouse goes through it:** ModuleKit's `ClickThrough` only routes input between child
+    windows; a top-level window still takes every click in its rectangle. `OsdWindow` adds
+    `WS_EX_LAYERED | WS_EX_TRANSPARENT` itself (smoke check "the OSD lets the mouse through").
+    Cost measured with a 100-change volume flood: one UI-thread stall of ~88 ms when the OSD
+    appears (was ~23 ms without the layered style); updates while visible stay fast (one paint
+    per update under `Window::UpdateLock`, no re-placing when the position is unchanged).
   - **Desktop** (`OSDShowDesktop`, false in the module, true in every theme's `osd.rc`): after a
     nVWM switch, `ESCRITORIO 2` above the tray. nVWM posts the registered message
     `LiteStepTNG.VWMDesktopChanged` (`modules\Utilities\VWMMessages.h`; wParam = zero-based

@@ -13,6 +13,7 @@
 #include <comdef.h>
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <map>
 #include <mutex>
@@ -39,14 +40,21 @@ namespace {
   std::atomic<HWND> sNotify{ nullptr };
   std::set<HMONITOR> sReported;         // worker thread only: monitors logged as unsupported
 
-  IWbemServices *sEventServices = nullptr;  // UI thread
-  IWbemObjectSink *sEventSink = nullptr;    // UI thread
 
 
-  void Post(HMONITOR monitor, int percent) {
+  // The WMI brightness event subscription, owned by the worker (defined below).
+  bool SubscribeEvents(IWbemServices **services, IEnumWbemClassObject **events);
+  void DrainEvents(IEnumWbemClassObject *events);
+
+
+  void Post(HMONITOR monitor, int percent, bool fromSystem = false) {
     HWND notify = sNotify.load();
     if (notify != nullptr) {
-      PostMessageW(notify, WM_OSD_BRIGHTNESS, WPARAM(percent), LPARAM(monitor));
+      WPARAM wParam = WPARAM(percent < 0 ? OSD_BRIGHTNESS_UNKNOWN : percent);
+      if (fromSystem) {
+        wParam |= OSD_BRIGHTNESS_FROM_SYSTEM;
+      }
+      PostMessageW(notify, WM_OSD_BRIGHTNESS, wParam, LPARAM(monitor));
     }
   }
 
@@ -211,11 +219,28 @@ namespace {
 
   void WorkerLoop() {
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    IWbemServices *eventServices = nullptr;
+    IEnumWbemClassObject *events = nullptr;
+    SubscribeEvents(&eventServices, &events);
+
     std::unique_lock<std::mutex> lock(sMutex);
     for (;;) {
-      sWake.wait(lock, [] { return !sRun || !sQueue.empty(); });
+      auto ready = [] { return !sRun || !sQueue.empty(); };
+      if (events != nullptr) {
+        sWake.wait_for(lock, std::chrono::milliseconds(250), ready);
+      } else {
+        sWake.wait(lock, ready);
+      }
       if (!sRun) {
         break;
+      }
+      if (events != nullptr) {
+        lock.unlock();
+        DrainEvents(events);
+        lock.lock();
+      }
+      if (sQueue.empty()) {
+        continue;
       }
       // One monitor at a time; requests that arrive meanwhile merge into the queue.
       auto first = sQueue.begin();
@@ -228,72 +253,61 @@ namespace {
     }
     sQueue.clear();
     lock.unlock();
+    if (events != nullptr) events->Release();
+    if (eventServices != nullptr) eventServices->Release();
     CoUninitialize();
   }
 
 
-  // Receives WmiMonitorBrightnessEvent: a laptop panel changed by its own keys.
-  class EventSink : public IWbemObjectSink {
-  public:
-    ULONG STDMETHODCALLTYPE AddRef() override { return InterlockedIncrement(&mRefs); }
-    ULONG STDMETHODCALLTYPE Release() override {
-      ULONG refs = InterlockedDecrement(&mRefs);
-      if (refs == 0) delete this;
-      return refs;
-    }
-    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **object) override {
-      if (riid == IID_IUnknown || riid == IID_IWbemObjectSink) {
-        *object = static_cast<IWbemObjectSink*>(this);
-        AddRef();
-        return S_OK;
-      }
-      *object = nullptr;
-      return E_NOINTERFACE;
-    }
-    HRESULT STDMETHODCALLTYPE Indicate(LONG count, IWbemClassObject **objects) override {
-      for (LONG i = 0; i < count; ++i) {
-        _variant_t value;
-        if (SUCCEEDED(objects[i]->Get(L"Brightness", 0, &value, nullptr, nullptr))) {
-          // A built-in panel: the primary monitor on a laptop.
-          POINT origin = { 0, 0 };
-          Post(MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY), int(long(value)));
-        }
-      }
-      return WBEM_S_NO_ERROR;
-    }
-    HRESULT STDMETHODCALLTYPE SetStatus(LONG, HRESULT, BSTR, IWbemClassObject*) override {
-      return WBEM_S_NO_ERROR;
-    }
-
-  private:
-    volatile LONG mRefs = 1;
-  };
-
-
   /// <summary>
-  /// Subscribes to WMI brightness events. Most desktops have none: that fails, silently.
+  /// Subscribes to WmiMonitorBrightnessEvent (a laptop panel changed by its own keys),
+  /// semisynchronously: the worker polls it, so nothing outlives the worker. An asynchronous
+  /// sink could be called back by WMI after the module is unloaded. Most desktops have no
+  /// such class: then it returns false, quietly.
   /// </summary>
-  void SubscribeEvents() {
+  bool SubscribeEvents(IWbemServices **services, IEnumWbemClassObject **events) {
+    *services = nullptr;
+    *events = nullptr;
     IWbemLocator *locator = nullptr;
     if (FAILED(CoCreateInstance(CLSID_WbemLocator, nullptr, CLSCTX_INPROC_SERVER, IID_IWbemLocator,
         (void**)&locator))) {
-      return;
+      return false;
     }
     if (SUCCEEDED(locator->ConnectServer(_bstr_t(L"ROOT\\WMI"), nullptr, nullptr, nullptr, 0,
-        nullptr, nullptr, &sEventServices))) {
-      CoSetProxyBlanket(sEventServices, RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE, nullptr,
+        nullptr, nullptr, services))) {
+      CoSetProxyBlanket(*services, RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE, nullptr,
         RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE, nullptr, EOAC_NONE);
-      sEventSink = new EventSink();
-      if (FAILED(sEventServices->ExecNotificationQueryAsync(_bstr_t(L"WQL"),
-          _bstr_t(L"SELECT * FROM WmiMonitorBrightnessEvent"), WBEM_FLAG_SEND_STATUS, nullptr,
-          sEventSink))) {
-        sEventSink->Release();
-        sEventSink = nullptr;
-        sEventServices->Release();
-        sEventServices = nullptr;
+      if (FAILED((*services)->ExecNotificationQuery(_bstr_t(L"WQL"),
+          _bstr_t(L"SELECT * FROM WmiMonitorBrightnessEvent"),
+          WBEM_FLAG_RETURN_IMMEDIATELY | WBEM_FLAG_FORWARD_ONLY, nullptr, events))) {
+        *events = nullptr;
+        (*services)->Release();
+        *services = nullptr;
       }
     }
     locator->Release();
+    return *events != nullptr;
+  }
+
+
+  /// <summary>
+  /// Posts every brightness event waiting in the subscription, without blocking.
+  /// </summary>
+  void DrainEvents(IEnumWbemClassObject *events) {
+    for (;;) {
+      IWbemClassObject *event = nullptr;
+      ULONG got = 0;
+      if (events->Next(WBEM_NO_WAIT, 1, &event, &got) != WBEM_S_NO_ERROR || got != 1) {
+        return;
+      }
+      _variant_t value;
+      if (SUCCEEDED(event->Get(L"Brightness", 0, &value, nullptr, nullptr))) {
+        // A built-in panel: the primary monitor on a laptop.
+        POINT origin = { 0, 0 };
+        Post(MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY), int(long(value)), true);
+      }
+      event->Release();
+    }
   }
 }
 
@@ -306,21 +320,11 @@ void Brightness::Start(HWND notify) {
     sRun = true;
   }
   sWorker = std::thread(WorkerLoop);
-  SubscribeEvents();
 }
 
 
 void Brightness::Stop() {
   sNotify = nullptr;
-  if (sEventServices != nullptr) {
-    if (sEventSink != nullptr) {
-      sEventServices->CancelAsyncCall(sEventSink);
-      sEventSink->Release();
-      sEventSink = nullptr;
-    }
-    sEventServices->Release();
-    sEventServices = nullptr;
-  }
   {
     std::lock_guard<std::mutex> lock(sMutex);
     sRun = false;

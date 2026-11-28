@@ -46,6 +46,15 @@ OsdWindow::OsdWindow()
   mDuration = mSettings->GetInt(L"Duration", 1500);
   mBrightnessBottom = mSettings->GetInt(L"BrightnessBottom", 120);
   mWindow->Initialize(mWindowSettings, &mStateRender);
+
+  // ModuleKit's ClickThrough only routes the mouse between child windows: a top-level window
+  // still takes every click in its rectangle. The OSD must never be in the way, so the mouse
+  // goes through it (WS_EX_TRANSPARENT needs WS_EX_LAYERED). The entry and exit animations
+  // only remove WS_EX_LAYERED when they added it, so this stays.
+  HWND window = mWindow->GetWindowHandle();
+  SetWindowLongPtrW(window, GWL_EXSTYLE,
+    GetWindowLongPtrW(window, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TRANSPARENT);
+  SetLayeredWindowAttributes(window, 0, 255, LWA_ALPHA);
 }
 
 
@@ -86,12 +95,21 @@ void OsdWindow::ShowText(LPCWSTR text, Where where, HMONITOR monitor) {
     return;
   }
 
-  Place(where, monitor);
-  mWindow->SetText(text);
-  if (!mWindow->IsVisible()) {
+  const bool visible = mWindow->IsVisible();
+  {
+    // One paint for the whole update: a slider drag sends dozens of these a second, and
+    // every unlocked change repaints synchronously (waiting for the display).
+    Window::UpdateLock lock(mWindow);
+    // Moving a visible OSD that stays in place would also snap it out of its entry animation.
+    if (!visible || where != mWhere || monitor != mMonitor) {
+      Place(where, monitor);
+      mWhere = where;
+      mMonitor = monitor;
+    }
+    mWindow->SetText(text);
+  }
+  if (!visible) {
     mWindow->Show();
-  } else {
-    mWindow->Repaint();
   }
   StartHideTimer();
 }

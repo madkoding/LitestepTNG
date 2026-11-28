@@ -39,6 +39,21 @@ public static class Smoke {
     return found;
   }
   public static RECT Rect(IntPtr h) { RECT r; GetWindowRect(h, out r); return r; }
+
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT p);
+  public struct POINT { public int X, Y; }
+  // True when a click in the middle of the first visible window of this class goes to
+  // something else: the window lets the mouse through.
+  public static bool ClickThrough(string cls, string title) {
+    IntPtr h = IntPtr.Zero;
+    while ((h = FindWindowEx(IntPtr.Zero, h, cls, title)) != IntPtr.Zero) {
+      if (!IsWindowVisible(h)) continue;
+      RECT r; GetWindowRect(h, out r);
+      POINT p; p.X = (r.L + r.R) / 2; p.Y = (r.T + r.B) / 2;
+      return WindowFromPoint(p) != h;
+    }
+    return false;
+  }
   public static long DeskTag(IntPtr h) { return GetProp(h, "LSVWMDesk").ToInt64(); }
 
   // True if a frame bar sits over the top edge of this window.
@@ -130,6 +145,7 @@ if ($loaded -contains 'Notify.dll') {
 if ($loaded -contains 'OSD.dll') {
     Start-Process (Join-Path $LiteStepDir 'litestep.exe') -ArgumentList '!OSDShow "smoke"'
     Check '!OSDShow shows the OSD' (Wait-Until { [Smoke]::Windows('LSOSDDrawable', 'OSD').Count -gt 0 })
+    Check 'the OSD lets the mouse through' ([Smoke]::ClickThrough('LSOSDDrawable', 'OSD'))
     Check 'the OSD hides by itself' (Wait-Until { [Smoke]::Windows('LSOSDDrawable', 'OSD').Count -eq 0 })
 }
 

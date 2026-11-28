@@ -50,6 +50,10 @@ private:
   UINT_PTR mHideTimer;
   bool mLeaving;
 
+  // Where the window was last placed.
+  Where mWhere = Where::Tray;
+  HMONITOR mMonitor = nullptr;
+
   // A change that arrived during the exit animation; shown when it ends.
   bool mPending;
   std::wstring mPendingText;

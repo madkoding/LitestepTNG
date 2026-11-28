@@ -200,9 +200,19 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
     return 0;
 
   case WM_OSD_BRIGHTNESS:
-    if (sOsd) {
-      std::wstring text = OsdLogic::FormatLevel(sBrightnessText, int(wParam));
-      sOsd->ShowText(text.c_str(), OsdWindow::Where::MonitorBottom, HMONITOR(lParam));
+    {
+      // A laptop's own keys: Explorer, when it is the shell, shows its own indicator.
+      if ((wParam & OSD_BRIGHTNESS_FROM_SYSTEM) != 0 && ExplorerIsShell()) {
+        return 0;
+      }
+      int percent = int(wParam & 0xFFFF);
+      if (percent == OSD_BRIGHTNESS_UNKNOWN) {
+        percent = -1;
+      }
+      if (sOsd) {
+        std::wstring text = OsdLogic::FormatLevel(sBrightnessText, percent);
+        sOsd->ShowText(text.c_str(), OsdWindow::Where::MonitorBottom, HMONITOR(lParam));
+      }
     }
     return 0;
 
