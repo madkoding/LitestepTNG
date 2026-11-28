@@ -47,6 +47,7 @@
 #include <Shlwapi.h>
 #include <algorithm>
 #include <functional>
+#include <memory>
 #include <Psapi.h>
 #include <WtsApi32.h>
 
@@ -262,6 +263,7 @@ CLiteStep::CLiteStep()
     m_pTrayService = nullptr;
     m_pFullscreenMonitor = nullptr;
     m_BlockRecycle = 0;
+    m_bPendingRecycle = false;
     m_bSessionShell = false;
     m_bHandShellToExplorer = false;
     m_hShellHost = nullptr;
@@ -549,8 +551,21 @@ int CLiteStep::Run()
     // know right away if there was a WM_QUIT in the queue, and
     // subsequently do not incorrectly call GetMessage() again.
     //
-    while (GetMessage(&message, NULL, 0, 0) > 0)
+    for (;;)
     {
+        // Recycles requested while a message was being handled run here (see LM_RECYCLE).
+        if (m_bPendingRecycle)
+        {
+            m_bPendingRecycle = false;
+            _Recycle();
+            continue;
+        }
+
+        if (GetMessage(&message, NULL, 0, 0) <= 0)
+        {
+            break;
+        }
+
         MessageHandler(message);
 
         // This only occurs in PeekAllMsgs()
@@ -976,7 +991,12 @@ LRESULT CLiteStep::InternalWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
             {
             case LR_RECYCLE:
                 {
-                    _Recycle();
+                    // This message is dispatched by whichever message loop is running, and
+                    // modules run modal ones (a tray or task menu, a drag): recycling here
+                    // would unload the DLL whose code is on the stack. Close any open menu
+                    // and recycle from Run(), where no module code is running.
+                    m_bPendingRecycle = true;
+                    EndMenu();
                 }
                 break;
 
@@ -1135,17 +1155,27 @@ LRESULT CLiteStep::InternalWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
 
             switch (pcds->dwData)
             {
+            // The block comes from another program: it must be a whole structure, and the
+            // strings are terminated here (in a copy; the block itself is not ours to write).
             case LM_BANGCOMMANDA:
+                if (pcds->lpData != nullptr && pcds->cbData == sizeof(LMBANGCOMMANDA))
                 {
-                    lReturn = SendMessage(hWnd, LM_BANGCOMMANDA,
-                        0, (LPARAM)pcds->lpData);
+                    std::unique_ptr<LMBANGCOMMANDA> copy(new LMBANGCOMMANDA);
+                    memcpy(copy.get(), pcds->lpData, sizeof(LMBANGCOMMANDA));
+                    copy->szCommand[_countof(copy->szCommand) - 1] = '\0';
+                    copy->szArgs[_countof(copy->szArgs) - 1] = '\0';
+                    lReturn = SendMessage(hWnd, LM_BANGCOMMANDA, 0, (LPARAM)copy.get());
                 }
                 break;
 
             case LM_BANGCOMMANDW:
+                if (pcds->lpData != nullptr && pcds->cbData == sizeof(LMBANGCOMMANDW))
                 {
-                    lReturn = SendMessage(hWnd, LM_BANGCOMMANDW,
-                        0, (LPARAM)pcds->lpData);
+                    std::unique_ptr<LMBANGCOMMANDW> copy(new LMBANGCOMMANDW);
+                    memcpy(copy.get(), pcds->lpData, sizeof(LMBANGCOMMANDW));
+                    copy->wzCommand[_countof(copy->wzCommand) - 1] = L'\0';
+                    copy->wzArgs[_countof(copy->wzArgs) - 1] = L'\0';
+                    lReturn = SendMessage(hWnd, LM_BANGCOMMANDW, 0, (LPARAM)copy.get());
                 }
                 break;
 

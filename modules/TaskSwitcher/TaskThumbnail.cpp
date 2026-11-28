@@ -22,6 +22,11 @@
 extern HWND gDesktopWindow;
 extern LSModule gLSModule;
 
+// The thumbnails that exist. A WM_GETICON reply can arrive after the switcher closed and
+// deleted its thumbnails; the callback only gets the pointer it was given, so it checks it
+// here first (UI thread only).
+static std::unordered_set<TaskThumbnail*> sLiveThumbnails;
+
 
 TaskThumbnail::TaskThumbnail(
     Drawable* parent,
@@ -36,6 +41,7 @@ TaskThumbnail::TaskThumbnail(
     , mThumbnailSettings(thumbnailSettings)
     , mTargetWindow(targetWindow)
 {
+    sLiveThumbnails.insert(this);
     mWindow->Initialize(mThumbnailSettings.mWindowSettings, &mThumbnailSettings.mStateRender);
     mWindow->SetPosition(x, y, width, height);
     mWindow->Show();
@@ -140,6 +146,7 @@ void TaskThumbnail::UpdateIconPosition()
 
 TaskThumbnail::~TaskThumbnail()
 {
+    sLiveThumbnails.erase(this);
     delete mIconOverlayWindow;
     DwmUnregisterThumbnail(mThumbnail);
 }
@@ -160,7 +167,7 @@ void TaskThumbnail::Activate()
         GetWindowPlacement(mTargetWindow, &wp);
         if (wp.showCmd == SW_SHOWMINIMIZED)
         {
-            ShowWindow(mTargetWindow, SW_SHOWNORMAL);
+            ShowWindowAsync(mTargetWindow, SW_SHOWNORMAL);
         }
 
         SetActiveWindow(mTargetWindow);
@@ -256,6 +263,12 @@ void CALLBACK TaskThumbnail::UpdateIconCallback(HWND hWnd, UINT uMsg, ULONG_PTR 
     if (uMsg == WM_GETICON)
     {
         TaskThumbnail* taskThumbnail = (TaskThumbnail*)dwData;
+
+        // Gone, or another thumbnail that got the same address.
+        if (sLiveThumbnails.count(taskThumbnail) == 0 || taskThumbnail->mTargetWindow != hWnd)
+        {
+            return;
+        }
 
         // If we got an icon back, use it.
         if (lResult != 0)

@@ -32,7 +32,6 @@ static std::unordered_map<std::wstring, TileGroup> sIconGroups;
 LSModule gLSModule(TEXT(MODULE_NAME), TEXT(MODULE_AUTHOR), MakeVersion(MODULE_VERSION));
 
 // The next window in the clipboard viewer chain
-static HWND sNextClipboardViewer;
 
 // Re-checks that Explorer's icons are still hidden (Explorer restarts, or re-shows them).
 static const UINT_PTR kExplorerIconsTimer = 1;
@@ -146,7 +145,9 @@ EXPORT_CDECL(int) initModuleW(HWND parent, HINSTANCE instance, LPCWSTR /* path *
     return 1;
   }
 
-  sNextClipboardViewer = SetClipboardViewer(gLSModule.GetMessageWindow());
+  // A listener, not a link in the clipboard-viewer chain: a link must pass every change on
+  // to the next program with SendMessage, and a hung one would hang the shell.
+  AddClipboardFormatListener(gLSModule.GetMessageWindow());
   OleInitialize(nullptr);
   LoadSettings();
 
@@ -186,21 +187,12 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
   case WM_DESTROY:
     SendMessage(LiteStep::GetLitestepWnd(), LM_UNREGISTERMESSAGE, (WPARAM)window,
       (LPARAM)gLSMessages);
-    ChangeClipboardChain(window, sNextClipboardViewer);
+    RemoveClipboardFormatListener(window);
     return 0;
 
-  case WM_DRAWCLIPBOARD:
+  case WM_CLIPBOARDUPDATE:
     for (auto &item : sIconGroups) {
       item.second.HandleClipboardChange();
-    }
-    SendMessage(sNextClipboardViewer, message, wParam, lParam);
-    return 0;
-
-  case WM_CHANGECBCHAIN:
-    if (HWND(wParam) == sNextClipboardViewer) {
-      sNextClipboardViewer = (HWND)lParam;
-    } else if (sNextClipboardViewer != nullptr) {
-      SendMessage(sNextClipboardViewer, message, wParam, lParam);
     }
     return 0;
 

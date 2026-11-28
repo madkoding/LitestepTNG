@@ -14,6 +14,7 @@
 
 #include "../CoreCom/Core.h"
 #include "FileSystemLoader.h"
+void FileSystemLoaderShutdown(DWORD timeoutMs); // FileSystemLoader.cpp
 
 #include "../ModuleKit/LiteStep.h"
 #include "../ModuleKit/ErrorHandler.h"
@@ -336,6 +337,7 @@ EXPORT_CDECL(void) quitModule(HINSTANCE instance) {
     DestroyWindow(ghWndMsgHandler);
   }
 
+  FileSystemLoaderShutdown(500);
   ScaleSetting::Unregister();
   MediaControl::Unregister();
   TextFunctions::_Unregister();

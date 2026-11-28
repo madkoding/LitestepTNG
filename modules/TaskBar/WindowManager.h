@@ -41,6 +41,11 @@ namespace WindowManager
         // The main icon of the window
         HICON hIcon;
 
+        // The handle the window gave for that icon (not owned; only compared), and the last
+        // title shown: a window that redraws without changing either costs nothing.
+        HICON hIconSource;
+        std::wstring lastTitle;
+
         // Any overlay icon
         HICON hOverlayIcon;
 

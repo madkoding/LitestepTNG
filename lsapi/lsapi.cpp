@@ -24,6 +24,9 @@
 #include "TaskExecutor.h"
 #include "BangCommand.h"
 #include "../utility/core.hpp"
+#include <string>
+#include <system_error>
+#include <thread>
 
 static int _Tokenize(LPCSTR pszString, LPSTR* lpszBuffers, DWORD dwNumBuffers,
                      LPSTR pszExtraParameters, BOOL bUseBrackets);
@@ -337,26 +340,68 @@ HINSTANCE LSExecuteExW(HWND hOwner, LPCWSTR pwzOperation, LPCWSTR pwzCommand, LP
                 hOwner, pwzOperation, pwzCommand, pwzArgs, pwzDirectory,
                 nShowCmd);
 
-            if (PathIsDirectoryW(pwzCommand))
+            // Starting a program resolves the target, runs shell extensions and security
+            // software, and can take from tens of milliseconds to seconds (a network path, a
+            // sleeping disk, a Store app). Every menu command and hotkey comes through here
+            // on the shell's UI thread, which also runs the mouse and keyboard hooks, so the
+            // launch is handed to a thread of its own. The result is then not known here:
+            // "started" is returned, and nothing was shown on failure before either
+            // (SEE_MASK_FLAG_NO_UI).
+            struct Launch
             {
-                hReturn = LSShellExecute(hOwner, pwzOperation, pwzCommand,
-                    pwzArgs, NULL, nShowCmd ? nShowCmd : SW_SHOWNORMAL);
-            }
-            else
+                HWND owner;
+                bool hasOperation, hasArgs, hasDirectory;
+                std::wstring operation, command, args, directory;
+                int show;
+            };
+            Launch launch = { hOwner, pwzOperation != nullptr, pwzArgs != nullptr, pwzDirectory != nullptr,
+                pwzOperation ? pwzOperation : L"", pwzCommand, pwzArgs ? pwzArgs : L"",
+                pwzDirectory ? pwzDirectory : L"", nShowCmd };
+
+            auto run = [launch] () -> HINSTANCE
             {
+                LPCWSTR operation = launch.hasOperation ? launch.operation.c_str() : nullptr;
+                LPCWSTR args = launch.hasArgs ? launch.args.c_str() : nullptr;
+                LPCWSTR directory = launch.hasDirectory ? launch.directory.c_str() : nullptr;
+
+                if (PathIsDirectoryW(launch.command.c_str()))
+                {
+                    return LSShellExecute(launch.owner, operation, launch.command.c_str(),
+                        args, NULL, launch.show ? launch.show : SW_SHOWNORMAL);
+                }
+
                 SHELLEXECUTEINFOW seiCommand = { 0 };
                 seiCommand.cbSize = sizeof(SHELLEXECUTEINFOW);
-                seiCommand.hwnd = hOwner;
-                seiCommand.lpVerb = pwzOperation;
-                seiCommand.lpFile = pwzCommand;
-                seiCommand.lpParameters = pwzArgs;
-                seiCommand.lpDirectory = pwzDirectory;
-                seiCommand.nShow = nShowCmd;
+                seiCommand.hwnd = launch.owner;
+                seiCommand.lpVerb = operation;
+                seiCommand.lpFile = launch.command.c_str();
+                seiCommand.lpParameters = args;
+                seiCommand.lpDirectory = directory;
+                seiCommand.nShow = launch.show;
                 seiCommand.fMask = SEE_MASK_DOENVSUBST | SEE_MASK_FLAG_NO_UI;
 
                 LSShellExecuteEx(&seiCommand);
 
-                hReturn = seiCommand.hInstApp;
+                return seiCommand.hInstApp;
+            };
+
+            try
+            {
+                std::thread([run] ()
+                {
+                    HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+                    run();
+                    if (SUCCEEDED(com))
+                    {
+                        CoUninitialize();
+                    }
+                }).detach();
+                hReturn = HINSTANCE(33);
+            }
+            catch (const std::system_error&)
+            {
+                // No thread to be had: do it here, as before.
+                hReturn = run();
             }
         }
     }

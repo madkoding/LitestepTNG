@@ -351,6 +351,20 @@ bool Module::Init(HWND hMainWindow, const std::wstring& sAppPath)
             {
                 bResult = false;
             }
+
+            if (!bResult)
+            {
+                // A module that faulted or gave up half way may have left windows, hooks or
+                // threads whose code is in the DLL. The caller frees the library next;
+                // pinning it keeps that code mapped, so the shell does not die a moment
+                // later in <Module>.dll_unloaded.
+                HMODULE pinned = nullptr;
+                if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                    reinterpret_cast<LPCWSTR>(m_hInstance), &pinned))
+                {
+                    Logger::Log(L"Module %ls failed to start; keeping its DLL mapped.", m_wzLocation.c_str());
+                }
+            }
         }
 
         if (QueryPerformanceCounter((LARGE_INTEGER*)&iEndTime) == FALSE ||

@@ -60,6 +60,8 @@ public:
 
   void GetMinRect(LPPOINTS points);
   void ShowMenu();
+  static UINT TaskMenuMessage();
+  static void ShowMenuFor(HWND watchedWindow, HWND owner);
   void Show();
 
   void ActivateState(State state);

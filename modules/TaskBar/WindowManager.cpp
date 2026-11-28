@@ -481,9 +481,13 @@ void WindowManager::UpdateWindow(HWND hWnd, LPARAM lParam)
         // Update the text
         WCHAR title[MAX_LINE_LENGTH];
         GetWindowTextW(hWnd, title, _countof(title));
-        for (TaskButton *button : iter->second.buttons)
+        if (iter->second.lastTitle != title)
         {
-            button->SetText(title);
+            iter->second.lastTitle = title;
+            for (TaskButton *button : iter->second.buttons)
+            {
+                button->SetText(title);
+            }
         }
 
         // Update the icon
@@ -790,6 +794,15 @@ void WindowManager::SetIcon(HWND hWnd, HICON hIcon)
     WindowMap::iterator window = windowMap.find(hWnd);
     if (window != windowMap.end())
     {
+        // Programs that animate their title (a terminal's spinner, a progress percentage)
+        // redraw ten times a second with the same icon: do not rebuild the overlays and
+        // repaint every button for that.
+        if (hIcon != nullptr && hIcon == window->second.hIconSource && window->second.hIcon != nullptr)
+        {
+            return;
+        }
+        window->second.hIconSource = hIcon;
+
         for (TaskButton *button : window->second.buttons)
         {
             button->SetIcon(hIcon);
@@ -980,8 +993,14 @@ void WindowManager::RunWindowMaintenance()
         RemoveWindow(hwnd);
     }
 
-    if (gMinimizedShelf)
+    // Looking for minimized windows goes through every top-level window and asks about the
+    // process of each candidate: once a second is plenty (minimize and restore are reported
+    // as they happen), this pass runs four times a second.
+    static ULONGLONG lastShelfRefresh = 0;
+    const ULONGLONG now = GetTickCount64();
+    if (gMinimizedShelf && now - lastShelfRefresh >= 1000)
     {
+        lastShelfRefresh = now;
         gMinimizedShelf->Refresh();
     }
 

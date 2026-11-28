@@ -188,7 +188,8 @@ LRESULT WINAPI MinimizedShelf::Thumb::HandleMessage(HWND window, UINT message, W
     // What a task button does for a minimized window (TaskButton::HandleMessage): the window
     // restores itself (some programs, packaged apps and Explorer among them, do not answer
     // a ShowWindow from outside), then it gets the foreground.
-    BringWindowToTop(mTarget);
+    SetWindowPos(mTarget, HWND_TOP, 0, 0, 0, 0,
+      SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     PostMessage(mTarget, WM_SYSCOMMAND, SC_RESTORE, 0);
     WindowActivation::ForceForeground(mTarget);
     return 0;
@@ -307,8 +308,36 @@ bool MinimizedShelf::ComputeRect(HWND window, HTHUMBNAIL thumbnail, RECT &rect, 
 }
 
 
-void MinimizedShelf::Reposition() {
+void MinimizedShelf::Reposition(bool onlyMoved) {
+  // The timer calls this eight times a second for as long as a window is minimized, which
+  // can be all day. A thumbnail whose button did not move is where it should be: asking for
+  // the button's rectangle is a lookup in our own tables, the rest (DWM, monitor, scale and
+  // placing the window) is not. Every eighth pass still does it all, for a window whose
+  // shape changed.
+  if (onlyMoved && ++mQuietPasses >= 8) {
+    onlyMoved = false;
+  }
+  if (!onlyMoved) {
+    mQuietPasses = 0;
+  }
+  for (auto it = mLastButton.begin(); it != mLastButton.end();) {
+    const HWND target = it->first;
+    const bool alive = std::any_of(mThumbs.begin(), mThumbs.end(),
+      [target] (const std::unique_ptr<Thumb> &thumb) { return thumb->GetTarget() == target; });
+    it = alive ? std::next(it) : mLastButton.erase(it);
+  }
   for (auto &thumb : mThumbs) {
+    RECT button = { 0 };
+    const bool hasButton = WindowManager::GetButtonRect(thumb->GetTarget(), &button);
+    auto last = mLastButton.find(thumb->GetTarget());
+    if (onlyMoved && hasButton && last != mLastButton.end() && EqualRect(&last->second, &button)) {
+      continue;
+    }
+    if (hasButton) {
+      mLastButton[thumb->GetTarget()] = button;
+    } else {
+      mLastButton.erase(thumb->GetTarget());
+    }
     RECT rect;
     bool atBottom = true;
     int padding = mPadding;
@@ -336,7 +365,7 @@ void MinimizedShelf::UpdateTimer() {
 void CALLBACK MinimizedShelf::TimerProc(HWND, UINT, UINT_PTR, DWORD) {
   if (gMinimizedShelf) {
     gMinimizedShelf->SweepClosing();
-    gMinimizedShelf->Reposition();
+    gMinimizedShelf->Reposition(true);
     gMinimizedShelf->UpdateTimer();
   }
 }

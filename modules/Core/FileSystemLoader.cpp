@@ -19,6 +19,7 @@
 #include <Shlobj.h>
 #include <Shlwapi.h>
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <thread>
 #include <Thumbcache.h>
@@ -67,6 +68,77 @@ static void CALLBACK LoadItemTaskComplete(LPVOID context, BOOL cancelled);
 
 static UINT64 sNextRequestId = 0;
 static std::unordered_map<UINT64, RequestData> sOutstandingRequests;
+
+// Worker threads. Each holds a reference to Core.dll (taken before it starts, dropped with
+// FreeLibraryAndExitThread), so its code stays mapped until it has returned even when the
+// module is unloaded meanwhile: a thumbnail of a video or a cloud file can take longer than
+// a recycle. Started only from the module's thread; workers only decrement.
+static volatile LONG sWorkers = 0;
+static HANDLE sWorkersIdle = nullptr;
+
+namespace {
+  struct WorkerStart {
+    std::function<void()> run;
+    HMODULE module;
+  };
+
+  DWORD WINAPI WorkerThread(LPVOID param) {
+    WorkerStart *start = reinterpret_cast<WorkerStart*>(param);
+    HMODULE module = start->module;
+    start->run();
+    delete start;
+    if (InterlockedDecrement(&sWorkers) == 0) {
+      SetEvent(sWorkersIdle);
+    }
+    FreeLibraryAndExitThread(module, 0);
+  }
+
+  bool StartWorker(std::function<void()> run) {
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, LPCWSTR(&WorkerThread), &module)) {
+      return false;
+    }
+    if (sWorkersIdle == nullptr) {
+      sWorkersIdle = CreateEventW(nullptr, TRUE, TRUE, nullptr);
+      if (sWorkersIdle == nullptr) {
+        FreeLibrary(module);
+        return false;
+      }
+    }
+    if (InterlockedIncrement(&sWorkers) == 1) {
+      ResetEvent(sWorkersIdle);
+    }
+    WorkerStart *start = new WorkerStart{ std::move(run), module };
+    HANDLE thread = CreateThread(nullptr, 0, WorkerThread, start, 0, nullptr);
+    if (thread == nullptr) {
+      delete start;
+      if (InterlockedDecrement(&sWorkers) == 0) {
+        SetEvent(sWorkersIdle);
+      }
+      FreeLibrary(module);
+      return false;
+    }
+    CloseHandle(thread);
+    return true;
+  }
+}
+
+
+/// <summary>
+/// Called when the module unloads, after its message window is gone: tells every load to
+/// stop, forgets the requesters and gives the workers a moment to end.
+/// </summary>
+void FileSystemLoaderShutdown(DWORD timeoutMs) {
+  for (auto &request : sOutstandingRequests) {
+    request.second.abort->store(true);
+  }
+  sOutstandingRequests.clear();
+  if (sWorkersIdle != nullptr && WaitForSingleObject(sWorkersIdle, timeoutMs) == WAIT_OBJECT_0) {
+    CloseHandle(sWorkersIdle);
+    sWorkersIdle = nullptr;
+  }
+  // Otherwise a worker is still busy; it keeps the module mapped until it ends.
+}
 
 
 /// <summary>
@@ -357,9 +429,9 @@ EXPORT_CDECL(UINT64) NCore_LoadFolder(LoadFolderRequest &request, FileSystemLoad
   // its reference) while the thread may still be reading the flag.
   std::shared_ptr<std::atomic<bool>> abort = requestData->second.abort;
   HWND window = ghWndMsgHandler;
-  std::thread([request, requestId, abort, window] () {
+  StartWorker([request, requestId, abort, window] () {
     LoadFolderThread(request, requestId, abort.get(), window);
-  }).detach();
+  });
   return requestId;
 }
 
@@ -378,9 +450,9 @@ EXPORT_CDECL(UINT64) NCore_LoadFolderItem(LoadItemRequest &request, FileSystemLo
 
   std::shared_ptr<std::atomic<bool>> abort = requestData->second.abort;
   HWND window = ghWndMsgHandler;
-  std::thread([request, requestId, abort, window] () {
+  StartWorker([request, requestId, abort, window] () {
     LoadFolderItemThread(request, requestId, abort.get(), window);
-  }).detach();
+  });
   return requestId;
 }
 

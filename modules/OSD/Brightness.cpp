@@ -18,6 +18,7 @@
 #include <map>
 #include <mutex>
 #include <set>
+#include "../Utilities/ThreadStop.h"
 #include <thread>
 #include <vector>
 
@@ -330,9 +331,9 @@ void Brightness::Stop() {
     sRun = false;
   }
   sWake.notify_all();
-  if (sWorker.joinable()) {
-    sWorker.join();
-  }
+  // DDC/CI and WMI calls can take seconds while the monitors are being re-enumerated,
+  // which is when a display change makes LiteStep recycle.
+  ThreadStop::JoinOrAbandon(sWorker, 1500, &sRun);
 }
 
 

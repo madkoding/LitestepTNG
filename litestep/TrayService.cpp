@@ -25,6 +25,9 @@
 #include "../utility/shellhlp.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <utility>
+#include <vector>
 #include <shellapi.h>
 #include <docobj.h>
 
@@ -44,6 +47,14 @@
 static const TCHAR szTrayClass[]   = _T("Shell_TrayWnd");
 static const TCHAR szTrayTitle[]   = _T("LiteStep Tray Manager");
 static const TCHAR szNotifyClass[] = _T("TrayNotifyWnd");
+
+// Tells an appbar (a window of another program) something. With a plain SendMessage one
+// appbar that stopped responding froze the shell's only UI thread for good.
+static void NotifyAppBar(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+{
+    DWORD_PTR result = 0;
+    SendMessageTimeout(hWnd, uMsg, wParam, lParam, SMTO_ABORTIFHUNG | SMTO_BLOCK, 250, &result);
+}
 
 
 //
@@ -437,7 +448,15 @@ LRESULT CALLBACK TrayService::WindowTrayProc(HWND hWnd, UINT uMsg,
                         //
                         PSHELLTRAYDATA pstd = (PSHELLTRAYDATA)pcds->lpData;
 
-                        lResult = (LRESULT)pTrayService->HandleNotification(pstd);
+                        // The block comes from another program: it must hold the header
+                        // and as many bytes of icon data as it says it has.
+                        const DWORD header = (DWORD)offsetof(_SHELLTRAYDATA, nid);
+                        if (pstd != nullptr && pcds->cbData >= header + sizeof(DWORD) &&
+                            pstd->nid.cbSize >= sizeof(DWORD) &&
+                            pstd->nid.cbSize <= pcds->cbData - header)
+                        {
+                            lResult = (LRESULT)pTrayService->HandleNotification(pstd);
+                        }
                     }
                     break;
 
@@ -484,32 +503,33 @@ LRESULT CALLBACK TrayService::WindowTrayProc(HWND hWnd, UINT uMsg,
 
         case ABP_NOTIFYPOSCHANGED:
             {
-                const BarVector abTempV = pTrayService->m_abVector;
-                BarVector::const_reverse_iterator rit;
-
+                // Decide first, notify after: a notification is sent to another program,
+                // and while it is being answered an appbar can unregister (its AppBar
+                // object is deleted) or the list can change.
                 HMONITOR hMon = (HMONITOR)lParam;
                 HWND hSkip = (HWND)wParam;
                 AppBar* p = NULL;
+                std::vector<std::pair<HWND, UINT>> targets;
 
-                for (rit = abTempV.rbegin(); rit != abTempV.rend(); ++rit)
+                for (BarVector::const_reverse_iterator rit = pTrayService->m_abVector.rbegin();
+                     rit != pTrayService->m_abVector.rend(); ++rit)
                 {
                     if (hSkip != (*rit)->hWnd())
                     {
                         if((*rit)->hMon() == hMon &&
                             (!p || p->uEdge() != (*rit)->uEdge()))
                         {
-                            SendMessage(
-                                 (*rit)->hWnd()
-                                ,(*rit)->uMsg()
-                                ,ABN_POSCHANGED
-                                ,0
-                            );
+                            targets.emplace_back((*rit)->hWnd(), (*rit)->uMsg());
                         }
                     }
                     else
                     {
                         p = *rit;
                     }
+                }
+                for (const std::pair<HWND, UINT>& target : targets)
+                {
+                    NotifyAppBar(target.first, target.second, ABN_POSCHANGED, 0);
                 }
 
                 pTrayService->adjustWorkArea(hMon);
@@ -518,20 +538,18 @@ LRESULT CALLBACK TrayService::WindowTrayProc(HWND hWnd, UINT uMsg,
 
         case ABP_NOTIFYSTATECHANGE:
             {
-                const BarVector abTempV = pTrayService->m_abVector;
-                BarVector::const_reverse_iterator rit;
-
-                for (rit = abTempV.rbegin(); rit != abTempV.rend(); ++rit)
+                std::vector<std::pair<HWND, UINT>> targets;
+                for (BarVector::const_reverse_iterator rit = pTrayService->m_abVector.rbegin();
+                     rit != pTrayService->m_abVector.rend(); ++rit)
                 {
                     if (!(*rit)->IsOverLap())
                     {
-                        SendMessage(
-                             (*rit)->hWnd()
-                            ,(*rit)->uMsg()
-                            ,ABN_STATECHANGE
-                            ,0
-                        );
+                        targets.emplace_back((*rit)->hWnd(), (*rit)->uMsg());
                     }
+                }
+                for (const std::pair<HWND, UINT>& target : targets)
+                {
+                    NotifyAppBar(target.first, target.second, ABN_STATECHANGE, 0);
                 }
             }
             break;
@@ -847,17 +865,15 @@ LRESULT TrayService::HandleAppBarMessage(PSHELLAPPBARDATA psad)
 //
 void TrayService::NotifyRudeApp(HMONITOR hFullScreenMonitor) const
 {
-    const BarVector abTempV = m_abVector;
-    BarVector::const_reverse_iterator rit;
-
-    for (rit = abTempV.rbegin(); rit != abTempV.rend(); ++rit)
+    std::vector<std::pair<HWND, UINT>> targets;
+    for (BarVector::const_reverse_iterator rit = m_abVector.rbegin(); rit != m_abVector.rend(); ++rit)
     {
-        SendMessage(
-             (*rit)->hWnd()
-            ,(*rit)->uMsg()
-            ,ABN_FULLSCREENAPP
-            ,(LPARAM)(hFullScreenMonitor ? 1 : 0)
-        );
+        targets.emplace_back((*rit)->hWnd(), (*rit)->uMsg());
+    }
+    for (const std::pair<HWND, UINT>& target : targets)
+    {
+        NotifyAppBar(target.first, target.second, ABN_FULLSCREENAPP,
+            (LPARAM)(hFullScreenMonitor ? 1 : 0));
     }
 }
 

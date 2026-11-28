@@ -30,7 +30,7 @@ TaskSwitcher::TaskSwitcher()
 {
   LoadSettings();
   SetParent(mWindow->GetWindowHandle(), nullptr);
-  SetWindowLongPtrW(mWindow->GetWindowHandle(), GWL_EXSTYLE, WS_EX_TOOLWINDOW | WS_EX_COMPOSITED);
+  SetWindowLongPtrW(mWindow->GetWindowHandle(), GWL_EXSTYLE, WS_EX_TOOLWINDOW); // no WS_EX_COMPOSITED, see ModuleKit Window.cpp
   SetWindowPos(mWindow->GetWindowHandle(), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
 }
 

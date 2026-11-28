@@ -523,6 +523,11 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
     case LM_TASK_THUMBBARSETIMAGELIST:
       return WindowManager::ShellMessage(window, message, wParam, lParam);
     }
+    if (message == TaskButton::TaskMenuMessage())
+    {
+        TaskButton::ShowMenuFor((HWND)wParam, (HWND)lParam);
+        return 0;
+    }
     if (message == sRebuildMessage && sRebuildMessage != 0)
     {
         RebuildTaskbars();

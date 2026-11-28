@@ -105,6 +105,9 @@ public:
         //
         IDWriteTextLayout *textLayout;
 
+        // The text's soft shadow, kept while the layout is (reset wherever the layout goes).
+        DropShadow::Cache textShadowCache;
+
         // Shadow layers resolved for this window instance.
         std::vector<ShadowLayer> shadowLayers;
     };

@@ -36,6 +36,7 @@ private:
   ID2D1BitmapBrush *brush;
   IWICBitmapSource *source; // We need to keep the source image in order to be able to recreate the overlay.
   DropShadow::Params mShadow;
+  DropShadow::Cache mShadowCache;
   ID2D1RenderTarget *renderTarget;
   int zOrder;
 };

@@ -193,6 +193,10 @@ LRESULT WINAPI TaskbarListHandler::HandleMessage(HWND hWnd, UINT uMsg, WPARAM wP
             // wParam = hwnd
             // lParam = SHSharedAlloc(cButtons, pButton) (first 4 bytes is cButtons)
             LPUINT pData = (LPUINT)SHLockShared((HANDLE)lParam, m_dwLiteStepProc);
+            if (pData == nullptr)
+            {
+                return 0;
+            }
             THUMBBUTTONLIST thumbList;
             thumbList.cButtons = pData[0];
             thumbList.pButton = (THUMBBUTTON*)&pData[1];
@@ -207,6 +211,10 @@ LRESULT WINAPI TaskbarListHandler::HandleMessage(HWND hWnd, UINT uMsg, WPARAM wP
             // wParam = hwnd
             // lParam = SHSharedAlloc(cButtons, pButton) (first 4 bytes is cButtons)
             LPUINT pData = (LPUINT)SHLockShared((HANDLE)lParam, m_dwLiteStepProc);
+            if (pData == nullptr)
+            {
+                return 0;
+            }
             THUMBBUTTONLIST thumbList;
             thumbList.cButtons = pData[0];
             thumbList.pButton = (THUMBBUTTON*)&pData[1];

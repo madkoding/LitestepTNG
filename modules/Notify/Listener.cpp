@@ -15,6 +15,7 @@
 #include <condition_variable>
 #include <mutex>
 #include <set>
+#include "../Utilities/ThreadStop.h"
 #include <thread>
 
 #include <winrt/Windows.Foundation.h>
@@ -174,9 +175,8 @@ void Listener::Stop() {
     sRun = false;
   }
   sWake.notify_all();
-  if (sThread.joinable()) {
-    sThread.join();
-  }
+  // The thread may be waiting for the notification platform.
+  ThreadStop::JoinOrAbandon(sThread, 1500, &sRun);
   std::lock_guard<std::mutex> lock(sMutex);
   sAdded.clear();
   sRemoved.clear();

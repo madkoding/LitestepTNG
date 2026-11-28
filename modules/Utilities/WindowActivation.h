@@ -21,8 +21,14 @@ namespace WindowActivation {
     if (SetForegroundWindow(window) && GetForegroundWindow() == window) {
       return;
     }
+    // Attached input queues deliver activation changes synchronously: with a foreground
+    // program (or a target) that is not responding, the calls below would not return.
+    HWND foregroundWindow = GetForegroundWindow();
+    if ((foregroundWindow != nullptr && IsHungAppWindow(foregroundWindow)) || IsHungAppWindow(window)) {
+      return;
+    }
     DWORD self = GetCurrentThreadId();
-    DWORD foreground = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
+    DWORD foreground = GetWindowThreadProcessId(foregroundWindow, nullptr);
     if (foreground != 0 && foreground != self && AttachThreadInput(self, foreground, TRUE)) {
       BringWindowToTop(window);
       SetForegroundWindow(window);

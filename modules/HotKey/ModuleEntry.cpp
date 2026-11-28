@@ -72,6 +72,7 @@ static LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lP
 // a low-level mouse hook runs the bang for clicks that land on Explorer's desktop and
 // keeps them from reaching Explorer. Hold SHIFT to get Explorer's own menu instead.
 static const UINT WM_DESKTOPCLICK = WM_APP + 20; // wParam: 0 = right, 1 = middle
+static const UINT WM_FALLBACKHOTKEY = WM_APP + 21; // wParam: index in gWinFallbackHotkeys
 static WCHAR gDesktopCommand[2][MAX_LINE_LENGTH] = { L"", L"" };
 static bool gDesktopDownSwallowed[2] = { false, false };
 static HHOOK gDesktopMouseHook = NULL;
@@ -293,6 +294,14 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
   case WM_DESKTOPCLICK:
     if (wParam < 2 && gDesktopCommand[wParam][0] != 0) {
       LiteStep::LSExecute(window, gDesktopCommand[wParam], SW_SHOWNORMAL);
+    }
+    return 0;
+
+  case WM_FALLBACKHOTKEY:
+    if (wParam < gWinFallbackHotkeys.size()) {
+      // A copy: the command may reload the hotkeys.
+      const std::wstring command = gWinFallbackHotkeys[wParam].command;
+      LiteStep::LSExecute(window, command.c_str(), 0);
     }
     return 0;
 
@@ -673,7 +682,11 @@ static LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lP
         if (vkCode == entry.key && AreModifiersSatisfied(entry.mods)) {
           if (!entry.active) {
             entry.active = true;
-            LiteStep::LSExecute(gLSModule.GetMessageWindow(), entry.command.c_str(), 0);
+            // Never run the command here: every key press in the system waits for this
+            // hook, and Windows silently removes a hook that takes longer than
+            // LowLevelHooksTimeout (a screen capture or a program start easily does).
+            PostMessage(gLSModule.GetMessageWindow(), WM_FALLBACKHOTKEY,
+              WPARAM(&entry - gWinFallbackHotkeys.data()), 0);
           }
           return 1;
         }

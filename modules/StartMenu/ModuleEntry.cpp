@@ -638,8 +638,7 @@ private:
             IExtractIconW *extractIcon = nullptr;
             if (SUCCEEDED(folder->GetUIObjectOf(nullptr, 1, (LPCITEMIDLIST*)&entry.id, IID_IExtractIconW, nullptr, reinterpret_cast<void**>(&extractIcon))))
             {
-                item->SetIcon(extractIcon);
-                extractIcon->Release();
+                item->SetIcon(extractIcon); // releases it
             }
             AddItem(item);
         }
