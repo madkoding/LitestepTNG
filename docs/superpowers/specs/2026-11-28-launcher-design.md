@@ -146,6 +146,10 @@ arrive as `WM_CHAR`. Not inline, not styled. Accepted.
   command = the path). A missing folder is skipped.
 - A favourite or game whose normalised name equals an Applications-folder entry's is dropped
   (the favourites are seeded from the taskbar pins, so most are duplicates).
+- **Added during the build:** the Applications folder leaves out some Start Menu shortcuts
+  (the user reported programs missing; three on their machine). The Start Menu folders
+  (user and common, Startup skipped) are walked after it, and a shortcut is added unless its
+  shell display name is already listed.
 - The finished list is posted to the module window and swapped in on the UI thread; a list
   for an older generation is dropped. Searching before the first list arrives shows no rows;
   when it arrives while the box is open, the current query is run again.
@@ -214,6 +218,14 @@ popup text colour; the other three use their popup colours and corner radii. Che
   question lives) is checked if the user agrees to switch for it; otherwise it is recorded as
   not checked.
 - Not expected to be checked: IME input.
+
+## Changed while building
+- The messages are `WM_APP + 0x3C0x` (OSD has `0x3B0x`).
+- Rows have one extra state, `Selected`: the mouse selects the row it is over, so there is no
+  separate hover.
+- Tasks 4 and 5 of the plan were built together, to restart the user's shell fewer times.
+- Not done: the on-screen check of Glass, Prototype-X and Windows-nModules, and of a scale
+  above 100 % (both need the user's OK: they restart or rescale the running shell).
 
 ## Left to the builder
 - Class and file layout inside `modules\Launcher\` (OSD and Notify are the models: project

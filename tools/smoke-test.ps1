@@ -3,17 +3,20 @@
 #
 #     .\tools\smoke-test.ps1
 #     .\tools\smoke-test.ps1 -IncludeDesktopSwitch   # also switches desktops and back
+#     .\tools\smoke-test.ps1 -IncludeLauncher        # also opens the program launcher
 #
 #  The project has no unit tests; this drives the running shell through its bangs
 #  and inspects the windows that result. It opens Character Map as a test window
 #  and closes it again. The desktop switch is opt-in because it moves every window
-#  of the user away for a couple of seconds.
+#  of the user away for a couple of seconds; the launcher check is opt-in because its
+#  box takes the keyboard for a moment.
 #
 #  Exit code: number of failed checks.
 # ==============================================================================
 param(
     [string]$LiteStepDir,
-    [switch]$IncludeDesktopSwitch
+    [switch]$IncludeDesktopSwitch,
+    [switch]$IncludeLauncher
 )
 
 $ErrorActionPreference = 'Stop'
@@ -55,6 +58,20 @@ public static class Smoke {
     return false;
   }
   public static long DeskTag(IntPtr h) { return GetProp(h, "LSVWMDesk").ToInt64(); }
+
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+  public static long Foreground() { return GetForegroundWindow().ToInt64(); }
+  // Types text into the first visible window of this class: WM_CHAR posted to the window
+  // itself, not keyboard input.
+  public static void Type(string cls, string title, string text) {
+    IntPtr h = IntPtr.Zero;
+    while ((h = FindWindowEx(IntPtr.Zero, h, cls, title)) != IntPtr.Zero) {
+      if (!IsWindowVisible(h)) continue;
+      foreach (char c in text) PostMessage(h, 0x0102, (IntPtr)c, IntPtr.Zero);
+      return;
+    }
+  }
 
   // True if a frame bar sits over the top edge of this window.
   public static bool HasFrame(IntPtr h) {
@@ -166,6 +183,28 @@ if ($loaded -contains 'OSD.dll') {
     }
     Check 'the visible OSD paints a new text' ($changed -ge 50) "$changed pixels changed"
     Check 'the OSD hides by itself' (Wait-Until { [Smoke]::Windows('LSOSDDrawable', 'OSD').Count -eq 0 })
+}
+
+# --- program launcher (opt-in) -------------------------------------------------------
+# The box takes the keyboard while it is open: whatever the user is typing lands in it for
+# a moment. It is never given Enter, so nothing is started.
+if ($IncludeLauncher -and ($loaded -contains 'Launcher.dll')) {
+    $foreground = [Smoke]::Foreground()
+    Start-Process (Join-Path $LiteStepDir 'litestep.exe') -ArgumentList '!LauncherShow'
+    Check '!LauncherShow shows the box' (Wait-Until { [Smoke]::Windows('LSLauncherDrawable', 'Launcher').Count -gt 0 })
+    $box = [Smoke]::Windows('LSLauncherDrawable', 'Launcher')
+    if ($box.Count -gt 0) {
+        $height = $box[0].B - $box[0].T
+        # A text no program has: the box grows by the "no results" row.
+        [Smoke]::Type('LSLauncherDrawable', 'Launcher', 'zzqqzzqq')
+        Check 'typing changes what the box shows' (Wait-Until {
+            $now = [Smoke]::Windows('LSLauncherDrawable', 'Launcher')
+            $now.Count -gt 0 -and ($now[0].B - $now[0].T) -ne $height })
+    }
+    Start-Process (Join-Path $LiteStepDir 'litestep.exe') -ArgumentList '!LauncherHide'
+    Check '!LauncherHide hides the box' (Wait-Until { [Smoke]::Windows('LSLauncherDrawable', 'Launcher').Count -eq 0 })
+    Check 'the foreground returns to the window that had it' (Wait-Until { [Smoke]::Foreground() -eq $foreground }) `
+        "was $foreground, is $([Smoke]::Foreground())"
 }
 
 # --- window frames and sending a window to another desktop --------------------------
