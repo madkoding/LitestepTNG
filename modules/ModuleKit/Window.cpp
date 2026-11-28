@@ -24,6 +24,8 @@
 #include "ScaleLogic.h"
 
 #include <algorithm>
+#include <d3d11.h>
+#include <dxgi1_2.h>
 #include <dwmapi.h>
 #include <dwrite.h>
 #include <strsafe.h>
@@ -122,6 +124,56 @@ void Window::TextChangeHandler(LPVOID drawable) {
 
 // Above zero while Repaint() must only invalidate. Only touched on the UI thread.
 int Window::sDeferredRepaints = 0;
+
+// The top-level windows that hold resources made with the module's shared device.
+std::unordered_set<Window*> Window::sDeviceWindows;
+
+
+/// <summary>
+/// Makes the swap chain's buffer the target of the device context.
+/// </summary>
+HRESULT Window::BindSwapChainBuffer()
+{
+    IDXGISurface *surface = nullptr;
+    HRESULT hr = mSwapChain->GetBuffer(0, IID_PPV_ARGS(&surface));
+    if (SUCCEEDED(hr))
+    {
+        // Layout units are drawn at 96 * scale DPI.
+        D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(
+            D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+            D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
+            96.0f * mScale, 96.0f * mScale);
+        ID2D1Bitmap1 *bitmap = nullptr;
+        hr = mRenderTarget->CreateBitmapFromDxgiSurface(surface, &properties, &bitmap);
+        if (SUCCEEDED(hr))
+        {
+            mRenderTarget->SetTarget(bitmap);
+            mRenderTarget->SetDpi(96.0f * mScale, 96.0f * mScale);
+            bitmap->Release();
+        }
+        surface->Release();
+    }
+    return hr;
+}
+
+
+/// <summary>
+/// The shared device is gone (driver update, graphics card reset, a remote session): every
+/// window of this module releases what it made with it and paints again with a new one.
+/// </summary>
+void Window::HandleDeviceLost()
+{
+    const std::unordered_set<Window*> windows(sDeviceWindows);
+    for (Window *window : windows)
+    {
+        if (sDeviceWindows.count(window) != 0)
+        {
+            window->DiscardDeviceResources();
+            InvalidateRect(window->window, nullptr, FALSE);
+        }
+    }
+    Factories::DiscardDevices();
+}
 
 
 /// <summary>
@@ -311,7 +363,9 @@ Window::~Window() {
   }
 
   if (!mIsChild) {
+    sDeviceWindows.erase(this);
     SAFERELEASE(mRenderTarget);
+    SAFERELEASE(mSwapChain);
     SAFEDELETE(this->timerIDs);
     SAFEDELETE(this->userMsgIDs);
   }
@@ -581,7 +635,14 @@ void Window::DiscardDeviceResources()
 {
     if (!mIsChild)
     {
+        DropShadow::DeviceResourcesDiscarded();
+        sDeviceWindows.erase(this);
+        if (mRenderTarget)
+        {
+            mRenderTarget->SetTarget(nullptr);
+        }
         SAFERELEASE(mRenderTarget);
+        SAFERELEASE(mSwapChain);
     }
     else
     {
@@ -1068,7 +1129,28 @@ LRESULT WINAPI Window::HandleMessage(HWND window, UINT msg, WPARAM wParam, LPARA
 
                     // If EndDraw fails we need to recreate all device-dependent resources
                     HRESULT drawResult = mRenderTarget->EndDraw();
-                    if (drawResult == D2DERR_RECREATE_TARGET)
+                    if (SUCCEEDED(drawResult))
+                    {
+                        // At once, without waiting for the display's refresh: this thread
+                        // also runs the mouse and keyboard hooks, and DWM composes the
+                        // desktop, so nothing tears.
+                        drawResult = mSwapChain->Present(0, 0);
+                        if (drawResult == DXGI_STATUS_OCCLUDED)
+                        {
+                            drawResult = S_OK;
+                        }
+                    }
+                    if (drawResult == DXGI_ERROR_DEVICE_REMOVED || drawResult == DXGI_ERROR_DEVICE_RESET)
+                    {
+                        // The device is shared: every window of the module starts again.
+                        ++mPaintFailures;
+                        HandleDeviceLost();
+                        if (mPaintFailures > 2)
+                        {
+                            ValidateRect(this->window, nullptr);
+                        }
+                    }
+                    else if (drawResult == D2DERR_RECREATE_TARGET)
                     {
                         ++mPaintFailures;
                         DiscardDeviceResources();
@@ -1652,31 +1734,63 @@ HRESULT Window::ReCreateDeviceResources()
     {
         if (!mIsChild)
         {
-            ID2D1Factory *pD2DFactory = nullptr;
-            hr = Factories::GetD2DFactory(reinterpret_cast<LPVOID*>(&pD2DFactory));
+            // A device context and a swap chain on the module's shared device. This is what
+            // an ID2D1HwndRenderTarget is inside, except that each of those makes a Direct3D
+            // device of its own (driver threads and memory per window).
+            ID3D11Device *d3dDevice = nullptr;
+            ID2D1Device *d2dDevice = nullptr;
+            hr = Factories::GetDevices(&d3dDevice, &d2dDevice);
 
-            // Create the render target
+            IDXGIDevice *dxgiDevice = nullptr;
+            IDXGIAdapter *adapter = nullptr;
+            IDXGIFactory2 *dxgiFactory = nullptr;
+            if (SUCCEEDED(hr)) hr = d3dDevice->QueryInterface(&dxgiDevice);
+            if (SUCCEEDED(hr)) hr = dxgiDevice->GetAdapter(&adapter);
+            if (SUCCEEDED(hr)) hr = adapter->GetParent(IID_PPV_ARGS(&dxgiFactory));
             if (SUCCEEDED(hr))
             {
-                hr = pD2DFactory->CreateHwndRenderTarget(
-                    D2D1::RenderTargetProperties(
-                        D2D1_RENDER_TARGET_TYPE_DEFAULT,
-                        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
-                        96.0f * mScale,
-                        96.0f * mScale
-                    ),
-                    // Present at once: with the default option every EndDraw waits for the
-                    // next display refresh, on the thread that also runs the mouse and
-                    // keyboard hooks (measured: that thread spent 26-70 % of the time in
-                    // that wait). DWM composes the desktop, so nothing tears.
-                    D2D1::HwndRenderTargetProperties(this->window, D2D1::SizeU((UINT32)mSize.width, (UINT32)mSize.height),
-                        D2D1_PRESENT_OPTIONS_IMMEDIATELY),
-                    &mRenderTarget
-                );
-                if (SUCCEEDED(hr))
+                // The bit-block model with one buffer: what was drawn stays in the buffer,
+                // so a paint only redraws its update area, and DWM takes the alpha channel
+                // of a window whose frame covers the client area (the transparent parts).
+                DXGI_SWAP_CHAIN_DESC1 description = { 0 };
+                description.Width = (std::max)(1u, UINT(mSize.width + 0.5f));
+                description.Height = (std::max)(1u, UINT(mSize.height + 0.5f));
+                description.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
+                description.SampleDesc.Count = 1;
+                description.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+                description.BufferCount = 1;
+                description.Scaling = DXGI_SCALING_STRETCH;
+                description.SwapEffect = DXGI_SWAP_EFFECT_SEQUENTIAL;
+                description.AlphaMode = DXGI_ALPHA_MODE_UNSPECIFIED;
+                hr = dxgiFactory->CreateSwapChainForHwnd(d3dDevice, this->window, &description,
+                    nullptr, nullptr, &mSwapChain);
+            }
+            if (SUCCEEDED(hr))
+            {
+                dxgiFactory->MakeWindowAssociation(this->window, DXGI_MWA_NO_WINDOW_CHANGES);
+                hr = d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &mRenderTarget);
+            }
+            if (SUCCEEDED(hr))
+            {
+                hr = BindSwapChainBuffer();
+            }
+            SAFERELEASE(dxgiFactory);
+            SAFERELEASE(adapter);
+            SAFERELEASE(dxgiDevice);
+
+            if (SUCCEEDED(hr))
+            {
+                mRenderTarget->SetTextAntialiasMode(EffectiveTextAntialiasMode());
+                mRenderTargetScale = mScale;
+                sDeviceWindows.insert(this);
+            }
+            else
+            {
+                SAFERELEASE(mRenderTarget);
+                SAFERELEASE(mSwapChain);
+                if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET)
                 {
-                    mRenderTarget->SetTextAntialiasMode(EffectiveTextAntialiasMode());
-                    mRenderTargetScale = mScale;
+                    HandleDeviceLost();
                 }
             }
         }
@@ -2319,9 +2433,17 @@ void Window::SetPosition(Distance x, Distance y, Distance width, Distance height
     SetWindowPos(this->window, 0, int(floorf(mPosition.x + 0.5f)), int(floorf(mPosition.y + 0.5f)), int(mSize.width + 0.5f), int(mSize.height + 0.5f), SWP_NOZORDER | SWP_NOACTIVATE);
     // The content is laid out in layout units: Direct2D draws them at 96 * scale DPI.
     this->drawingArea = D2D1::RectF(0, 0, mSize.width / mScale, mSize.height / mScale);
-    if (mRenderTarget) {
-      VERIFY_HR(mRenderTarget->Resize(D2D1::SizeU(UINT32(mSize.width + 0.5f), UINT32(mSize.height + 0.5f))));
-      if (mRenderTargetScale != mScale) {
+    if (mRenderTarget && mSwapChain) {
+      // The buffer cannot be resized while the context draws to it.
+      mRenderTarget->SetTarget(nullptr);
+      HRESULT resized = mSwapChain->ResizeBuffers(0, (std::max)(1u, UINT(mSize.width + 0.5f)),
+        (std::max)(1u, UINT(mSize.height + 0.5f)), DXGI_FORMAT_UNKNOWN, 0);
+      if (SUCCEEDED(resized)) {
+        resized = BindSwapChainBuffer();
+      }
+      if (resized == DXGI_ERROR_DEVICE_REMOVED || resized == DXGI_ERROR_DEVICE_RESET) {
+        HandleDeviceLost();
+      } else if (FAILED(resized) || mRenderTargetScale != mScale) {
         // Pictures and icons were made for the old DPI (their resampling, interpolation):
         // drop everything; the next paint makes it again at the new scale.
         DiscardDeviceResources();

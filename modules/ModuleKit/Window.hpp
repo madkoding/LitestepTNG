@@ -15,6 +15,7 @@
 #include "Overlay.hpp"
 #include "MessageHandler.hpp"
 #include <vector>
+#include <unordered_set>
 #include <list>
 #include <map>
 #include <string>
@@ -344,7 +345,16 @@ protected:
     void PaintChildren(bool &inAnimation, D2D1_RECT_F *updateRect);
 
     // The render target to draw to.
-    ID2D1HwndRenderTarget *mRenderTarget;
+    // A device context on the module's shared device (Factories::GetDevices). A top-level
+    // window owns it and the swap chain it draws to; children use their parent's.
+    ID2D1DeviceContext *mRenderTarget;
+    struct IDXGISwapChain1 *mSwapChain = nullptr;
+
+    // Binds the swap chain's buffer as the context's target, at the window's scale.
+    HRESULT BindSwapChainBuffer();
+    // A device was lost: every top-level window of the module drops what it made with it.
+    static void HandleDeviceLost();
+    static std::unordered_set<Window*> sDeviceWindows;
 
     // Discards device-dependent stuff.
     void DiscardDeviceResources();

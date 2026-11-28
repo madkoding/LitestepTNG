@@ -362,7 +362,8 @@ void State::PaintText(ID2D1RenderTarget* renderTarget, WindowData *windowData, W
 
     if (windowData->textLayout) {
       DropShadow::PaintTextShadow(renderTarget, windowData->textLayout,
-        D2D1::Point2F(windowData->textArea.left, windowData->textArea.top), mStateSettings.textShadow);
+        D2D1::Point2F(windowData->textArea.left, windowData->textArea.top), mStateSettings.textShadow,
+        &windowData->textShadowCache);
       windowData->textLayout->Draw(renderTarget, mTextRender, windowData->textArea.left, windowData->textArea.top);
     }
 

@@ -1144,16 +1144,41 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
     `WM_CANCELMODE` closed it), `!Recycle` alone and with that menu open (same process, menu
     closed, windows equal). Threads and handles do not grow from one recycle to the next
     (113-122 threads, about 1900 handles; 88 and 1450 on a fresh start).
+  - **One Direct3D device for the whole process** (third pass, same day). A top-level window
+    was an `ID2D1HwndRenderTarget`, which makes a Direct3D device of its own, and the graphics
+    driver starts about five threads for each. Now `Factories::GetDevices` gives every module
+    the same `ID3D11Device` (created single-threaded, with no driver worker threads; handed
+    from module to module as the property `LiteStepTNG.SharedD3D11Device` of LiteStep's main
+    window, which keeps a reference, so it survives a recycle) and each module's own
+    `ID2D1Device` on it (a module has its own Direct2D factory). A window draws through an
+    `ID2D1DeviceContext` on a swap chain (`CreateSwapChainForHwnd`, bit-block model, one
+    buffer, `SEQUENTIAL`: the buffer keeps what was drawn, so a paint still redraws only its
+    update area, and DWM takes its alpha as it did the render target's) and presents with
+    `Present(0, 0)`. A lost device (`DXGI_ERROR_DEVICE_REMOVED` / `RESET`) makes every window
+    of the module drop its resources (`Window::HandleDeviceLost`); a lost shared device is
+    replaced by whoever asks next. Measured on a fresh start: 42 threads (was 88), about 1000
+    handles (was 1450), 152 MB private (was 248). One device per module was tried first and
+    was worse than before (60 driver threads for 12 devices, 124 without the single-threaded
+    flags): the gain is in sharing it across the DLLs. Checked: screenshots equal to the old
+    renderer (bars, cut corners, a popup, icons), window snapshot equal, two recycles, smoke
+    test. Not checked: a real device loss, a remote session.
+  - **Shadows are kept** (`DropShadow::Cache`): the soft shadow of a text (in the state's
+    `WindowData`, reset with the text layout) and of an overlay picture (in the `Overlay`) is
+    rendered once into a bitmap and drawn from it; it is made again when its source, size,
+    blur, colour, render target or the device changes
+    (`DropShadow::DeviceResourcesDiscarded`). The icons' area was the same to the pixel
+    before and after (largest difference 4 of 765).
+  - `tools\tests\test_thread_stop.py` builds and runs a test of `ThreadStop::JoinOrAbandon`
+    (it includes the header by path: `modules\Utilities` as an include folder puts its
+    `Math.h` in front of `<math.h>`).
   - Not provoked: the keyboard-hook hotkeys (the hook ignores injected keys, so they need a
-    real key press: Win+Shift+1..4, Win+Ctrl+arrows), the late icon reply after Alt+Tab, the
-    bounded joins, anything that needs a program that is not responding.
-  - Not done, on purpose: **one D3D device per top-level window** (about 80 driver threads,
-    measured idle: 10 s of CPU in 48 min). Sharing a device means replacing
-    `ID2D1HwndRenderTarget` with a device context on a swap chain; per-pixel transparency
-    then needs DirectComposition, and every brush and bitmap is tied to its target today.
-    That is a redesign of the renderer to do on its own, with the theme checked by eye.
-    **Caching text and icon shadows**: with the paint loop gone they are built once per real
-    repaint (the whole icon group, shadows included, paints in about 5 ms).
+    real key press: Win+Shift+1..4, Win+Ctrl+arrows), the late icon reply after Alt+Tab, and
+    the clicks on a program that is not responding. A test for those (a window of a test
+    process whose thread sleeps, clicks posted to its thumbnail and its task button, the
+    shell pinged with `SendMessageTimeout`) was started and not finished: the test window
+    never appeared when its process was started hidden, and a first attempt clicked the
+    rightmost thumbnail instead, restoring one of the user's windows. If it is redone, find
+    the test window's own thumbnail (the one that was not there before) and never guess.
 - **StartMenu `.icon=` parsing:** `StartMenu/ModuleEntry.cpp` now parses a leading
   `.icon="file,idx"` token on menu entries (previously only nPopup did), passing the icon to
   Command/Folder items.
