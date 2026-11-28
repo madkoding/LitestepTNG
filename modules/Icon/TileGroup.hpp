@@ -97,6 +97,9 @@ private:
   // Return value of the latest SHChangeNofityRegister call.
   ULONG mChangeNotifyUID;
   UINT mChangeNotifyMsg;
+
+  // Core loads still running for this group (cancelled when it is destroyed).
+  std::set<UINT64> mPendingLoads;
   UINT mIconLoadedMessage;
 
   // IShellFolder for the folder we are currently in.

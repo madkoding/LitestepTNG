@@ -353,8 +353,13 @@ EXPORT_CDECL(UINT64) NCore_LoadFolder(LoadFolderRequest &request, FileSystemLoad
 
   request.folder->AddRef();
 
-  std::thread(LoadFolderThread, request, requestId, requestData->second.abort.get(),
-    ghWndMsgHandler).detach();
+  // The thread holds its own reference to the abort flag: a cancel erases the request (and
+  // its reference) while the thread may still be reading the flag.
+  std::shared_ptr<std::atomic<bool>> abort = requestData->second.abort;
+  HWND window = ghWndMsgHandler;
+  std::thread([request, requestId, abort, window] () {
+    LoadFolderThread(request, requestId, abort.get(), window);
+  }).detach();
   return requestId;
 }
 
@@ -371,8 +376,11 @@ EXPORT_CDECL(UINT64) NCore_LoadFolderItem(LoadItemRequest &request, FileSystemLo
 
   request.folder->AddRef();
 
-  std::thread(LoadFolderItemThread, request, requestId, requestData->second.abort.get(),
-    ghWndMsgHandler).detach();
+  std::shared_ptr<std::atomic<bool>> abort = requestData->second.abort;
+  HWND window = ghWndMsgHandler;
+  std::thread([request, requestId, abort, window] () {
+    LoadFolderItemThread(request, requestId, abort.get(), window);
+  }).detach();
   return requestId;
 }
 
@@ -382,7 +390,9 @@ EXPORT_CDECL(UINT64) NCore_LoadFolderItem(LoadItemRequest &request, FileSystemLo
 /// </summary>
 EXPORT_CDECL(void) NCore_CancelLoad(UINT64 id) {
   auto request = sOutstandingRequests.find(id);
-  ASSERT(request != sOutstandingRequests.end());
+  if (request == sOutstandingRequests.end()) {
+    return;  // already completed
+  }
   *request->second.abort = true;
   sOutstandingRequests.erase(request);
 }
@@ -394,7 +404,10 @@ EXPORT_CDECL(void) NCore_CancelLoad(UINT64 id) {
 void LoadCompleted(UINT64 id, LPVOID result) {
   auto request = sOutstandingRequests.find(id);
   if (request != sOutstandingRequests.end()) {
-    request->second.handler->FolderLoaded(id, (LoadFolderResponse*)result);
+    // Done: forgotten before the handler runs (which may start new requests, or be destroyed).
+    FileSystemLoaderResponseHandler *handler = request->second.handler;
+    sOutstandingRequests.erase(request);
+    handler->FolderLoaded(id, (LoadFolderResponse*)result);
   }
 }
 
@@ -405,7 +418,9 @@ void LoadCompleted(UINT64 id, LPVOID result) {
 void LoadItemCompleted(UINT64 id, LPVOID result) {
   auto request = sOutstandingRequests.find(id);
   if (request != sOutstandingRequests.end()) {
-    request->second.handler->ItemLoaded(id, (LoadItemResponse*)result);
+    FileSystemLoaderResponseHandler *handler = request->second.handler;
+    sOutstandingRequests.erase(request);
+    handler->ItemLoaded(id, (LoadItemResponse*)result);
   }
 }
 
