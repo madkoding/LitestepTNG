@@ -1188,8 +1188,9 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
     keyboard or mouse and only then makes the hung window. Run on 2026-11-28 after 47 s
     idle: switcher shown and hidden both times, the shell answered in 0 ms, the foreground
     went back to the original window, LiteStep was the same process afterwards.
-  - Not provoked by a test: the keyboard-hook hotkeys. The hook ignores injected keys, so
-    Win+Shift+1..4, Win+Ctrl+arrows and Win+Shift+S need a real key press.
+  - The keyboard-hook hotkeys (Win+Shift+1..4, Win+Ctrl+arrows, Win+Shift+S) cannot be
+    provoked by a test: the hook ignores injected keys, so they need a real key press. The
+    user tried them on the final build on 2026-11-28: they work.
 - **StartMenu `.icon=` parsing:** `StartMenu/ModuleEntry.cpp` now parses a leading
   `.icon="file,idx"` token on menu entries (previously only nPopup did), passing the icon to
   Command/Folder items.
