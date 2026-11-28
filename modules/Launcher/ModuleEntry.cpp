@@ -23,6 +23,10 @@
 // shortcuts in the run folder's favorites\ and games\.
 //
 // Bangs: !LauncherToggle, !LauncherShow, !LauncherHide, !LauncherRescan
+//
+// The fullscreen messages are tracked only to stay out of the way: the box does not open on
+// a monitor where a fullscreen program is active (taking a game's keyboard is worse than no
+// launcher). The window itself is not restacked on them; it is hidden unless asked for.
 //-------------------------------------------------------------------------------------------------
 #include "../ModuleKit/LiteStep.h"
 #include "../ModuleKit/LSModule.hpp"
@@ -33,25 +37,41 @@
 #include "Version.h"
 
 #include <memory>
+#include <set>
 
 // The LSModule class.
 LSModule gLSModule(TEXT(MODULE_NAME), TEXT(MODULE_AUTHOR), MakeVersion(MODULE_VERSION));
 
 // The messages we want from the core.
-static UINT gLSMessages[] = { LM_GETREVID, LM_REFRESH, 0 };
+static UINT gLSMessages[] = { LM_GETREVID, LM_REFRESH, LM_FULLSCREENACTIVATED,
+    LM_FULLSCREENDEACTIVATED, 0 };
 
 static std::unique_ptr<LauncherWindow> sLauncher;
 
+// The monitors with an active fullscreen program.
+static std::set<HMONITOR> sFullscreenMonitors;
+
+
+/// <summary>
+/// True when a fullscreen program is active on the monitor the box would open on.
+/// </summary>
+static bool FullscreenUnderMouse() {
+  POINT cursor;
+  GetCursorPos(&cursor);
+  return sFullscreenMonitors.count(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY)) != 0;
+}
+
 
 static void ToggleBang(HWND, LPCWSTR) {
-  if (sLauncher) {
+  // An open box can always be closed.
+  if (sLauncher && (sLauncher->IsOpen() || !FullscreenUnderMouse())) {
     sLauncher->Toggle();
   }
 }
 
 
 static void ShowBang(HWND, LPCWSTR) {
-  if (sLauncher) {
+  if (sLauncher && !FullscreenUnderMouse()) {
     sLauncher->Open();
   }
 }
@@ -121,6 +141,14 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
     }
     return 0;
 
+  case LM_FULLSCREENACTIVATED:
+    sFullscreenMonitors.insert(HMONITOR(wParam));
+    return 0;
+
+  case LM_FULLSCREENDEACTIVATED:
+    sFullscreenMonitors.erase(HMONITOR(wParam));
+    return 0;
+
   case WM_LAUNCHER_INDEX:
     if (sLauncher) {
       sLauncher->OnIndex(lParam);
@@ -159,7 +187,9 @@ EXPORT_CDECL(void) quitModule(HINSTANCE /* instance */) {
   LiteStep::RemoveBangCommand(L"!LauncherHide");
   LiteStep::RemoveBangCommand(L"!LauncherRescan");
   AppIndex::Stop();
+  // Removes the mouse hook and the caret timer with it.
   sLauncher.reset();
+  sFullscreenMonitors.clear();
   // Icons the worker posted and nobody will receive.
   MSG message;
   while (PeekMessageW(&message, gLSModule.GetMessageWindow(), WM_LAUNCHER_ICON, WM_LAUNCHER_ICON, PM_REMOVE)) {

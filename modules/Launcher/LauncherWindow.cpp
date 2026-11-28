@@ -45,6 +45,48 @@ static const StateRender<LauncherWindow::States>::InitData sInitData(
 });
 
 
+// --- Closing on a click outside ------------------------------------------------
+// Losing the activation closes the box, but a click elsewhere does not always take it away
+// (Popup.cpp found the same for menus on top of Explorer). So while the box is open a
+// low-level mouse hook watches for button presses outside it and asks the module to close
+// it. The click itself is not touched. No box open = no hook.
+static HWND sOpenBox = nullptr;
+static HHOOK sOutsideClickHook = nullptr;
+
+static LRESULT CALLBACK OutsideClickProc(int code, WPARAM wParam, LPARAM lParam) {
+  if (code == HC_ACTION && sOpenBox != nullptr &&
+      (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN || wParam == WM_MBUTTONDOWN)) {
+    const MSLLHOOKSTRUCT *info = reinterpret_cast<const MSLLHOOKSTRUCT*>(lParam);
+    if (GetAncestor(WindowFromPoint(info->pt), GA_ROOT) != sOpenBox) {
+      // Handled on the module's thread, not in the hook. The window that was clicked takes
+      // the foreground: nothing to give back.
+      PostMessageW(gLSModule.GetMessageWindow(), WM_LAUNCHER_CLOSE, 0, 0);
+    }
+  }
+  return CallNextHookEx(sOutsideClickHook, code, wParam, lParam);
+}
+
+static void WatchOutsideClicks(HWND box) {
+  sOpenBox = box;
+  if (sOutsideClickHook == nullptr) {
+    HMODULE module = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+      reinterpret_cast<LPCWSTR>(&OutsideClickProc), &module);
+    sOutsideClickHook = SetWindowsHookExW(WH_MOUSE_LL, OutsideClickProc, module, 0);
+  }
+}
+
+static void StopWatchingOutsideClicks(HWND box) {
+  if (sOpenBox == box) {
+    sOpenBox = nullptr;
+    if (sOutsideClickHook != nullptr) {
+      UnhookWindowsHookEx(sOutsideClickHook);
+      sOutsideClickHook = nullptr;
+    }
+  }
+}
+
+
 /// <summary>
 /// The window a person would say they were in: the highest one in the stacking order that is
 /// another program's, visible, not minimized and able to take the focus.
@@ -138,6 +180,7 @@ LauncherWindow::LauncherWindow()
 
 
 LauncherWindow::~LauncherWindow() {
+  StopWatchingOutsideClicks(mWindow->GetWindowHandle());
   StopCaretTimer();
   AppIndex::RequestIcons({}, 16);
   DestroyIcons();
@@ -220,6 +263,7 @@ void LauncherWindow::Open() {
   mWindow->Show();
   WindowActivation::ForceForeground(window);
   SetFocus(window);
+  WatchOutsideClicks(window);
 
   ShowCaret(true);
   const UINT blink = GetCaretBlinkTime();
@@ -235,6 +279,7 @@ void LauncherWindow::Close(bool restoreForeground) {
     return;
   }
   mOpen = false;
+  StopWatchingOutsideClicks(mWindow->GetWindowHandle());
   StopCaretTimer();
   // Nothing to extract for a box nobody sees.
   mIconRequests.clear();
