@@ -96,6 +96,8 @@ private:
 
 private:
   void LoadSettings();
+  // Works out mTargetSize / mTargetPosition / mMinLength from the theme at the window's scale.
+  void ComputeTargets();
   void Relayout();
   vector<TrayIcon*>::iterator FindIcon(TrayIcon*);
 
@@ -125,6 +127,10 @@ private:
 
   // The position where the tray should be when it's not overflowing
   D2D1_POINT_2F mTargetPosition;
+
+  // The theme's geometry, kept: the window's own settings change when it is placed.
+  Distance mThemeX, mThemeY, mThemeWidth, mThemeHeight, mThemeMinLength;
+  bool mHasMinLength = false;
 
   // Fires when we should hide the current balloon, and possibly show the next one.
   UINT_PTR mBalloonTimer;

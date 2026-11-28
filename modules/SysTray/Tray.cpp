@@ -107,18 +107,12 @@ void Tray::LoadSettings() {
   const float refWidth = (float)primary.width;
   const float refHeight = (float)primary.height;
 
-  // The position is in screen pixels; the sizes, which the icons are laid out in, in layout
-  // units (the theme's pixels, which the UI scale multiplies).
-  const float scale = mWindow->GetScale();
-  mTargetSize = D2D1::SizeF(
-    drawingSettings->width.Evaluate(refWidth, scale) / scale,
-    drawingSettings->height.Evaluate(refHeight, scale) / scale
-  );
-
-  mTargetPosition = D2D1::Point2F(
-    drawingSettings->x.Evaluate(refWidth, scale),
-    drawingSettings->y.Evaluate(refHeight, scale)
-  );
+  mThemeX = drawingSettings->x;
+  mThemeY = drawingSettings->y;
+  mThemeWidth = drawingSettings->width;
+  mThemeHeight = drawingSettings->height;
+  (void)refWidth;
+  (void)refHeight;
 
   mOverflowAction = mSettings->GetEnum<OverflowAction>(L"OverflowAction", {
     { OverflowAction::None,      L"None"      },
@@ -128,11 +122,11 @@ void Tray::LoadSettings() {
     { OverflowAction::SizeUp,    L"SizeUp"    }
   }, OverflowAction::None);
 
-  if (mOverflowAction == OverflowAction::SizeLeft || mOverflowAction == OverflowAction::SizeRight) {
-    mMinLength = mSettings->GetDistance(L"MinWidth", mTargetSize.width).Evaluate(refWidth, scale) / scale;
-  } else {
-    mMinLength = mSettings->GetDistance(L"MinHeight", mTargetSize.height).Evaluate(refHeight, scale) / scale;
-  }
+  // MinWidth / MinHeight, by default the theme's own size along that direction.
+  const bool horizontal = mOverflowAction == OverflowAction::SizeLeft || mOverflowAction == OverflowAction::SizeRight;
+  mThemeMinLength = mSettings->GetDistance(horizontal ? L"MinWidth" : L"MinHeight", horizontal ? mThemeWidth : mThemeHeight);
+  mHasMinLength = true;
+  ComputeTargets();
 
   mSettings->GetLine(L"OnResize", mOnResize, _countof(mOnResize), nullptr);
 
@@ -152,6 +146,27 @@ void Tray::LoadSettings() {
   mIconStates.Load(sIconInitData, iconSettings);
   mIconWindowSettings.Load(iconSettings);
   delete iconSettings;
+}
+
+
+/// <summary>
+/// The tray's place and sizes at the window's UI scale. The position is in screen pixels; the
+/// sizes, which the icons are laid out in, in layout units (the theme's pixels).
+/// </summary>
+void Tray::ComputeTargets() {
+  const MonitorInfo::Monitor &primary = nCore::FetchMonitorInfo().GetMonitor(0);
+  const float refWidth = (float)primary.width;
+  const float refHeight = (float)primary.height;
+  const float scale = mWindow->GetScale();
+
+  mTargetSize = D2D1::SizeF(
+    mThemeWidth.Evaluate(refWidth, scale) / scale,
+    mThemeHeight.Evaluate(refHeight, scale) / scale);
+  mTargetPosition = D2D1::Point2F(
+    mThemeX.Evaluate(refWidth, scale),
+    mThemeY.Evaluate(refHeight, scale));
+  const bool horizontal = mOverflowAction == OverflowAction::SizeLeft || mOverflowAction == OverflowAction::SizeRight;
+  mMinLength = mThemeMinLength.Evaluate(horizontal ? refWidth : refHeight, scale) / scale;
 }
 
 
@@ -301,6 +316,13 @@ void Tray::Relayout() {
 /// </summary>
 LRESULT WINAPI Tray::HandleMessage(HWND wnd, UINT message, WPARAM wParam, LPARAM lParam, LPVOID) {
   mEventHandler->HandleMessage(wnd, message, wParam, lParam);
+  if (message == Window::WM_SCALECHANGE) {
+    // Windows' scale of its monitor changed: place it again from the theme at the new scale.
+    ComputeTargets();
+    // Its size in layout units changed with the scale: Relayout places it again.
+    Relayout();
+    return 0;
+  }
   switch (message) {
   case WM_MOUSEMOVE:
     if (IsWindow(ghWndTrayNotify)) {

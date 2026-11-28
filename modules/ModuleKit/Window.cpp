@@ -812,10 +812,25 @@ RECT Window::ToPhysical(LPCRECT layout) const
 /// </summary>
 void Window::ReapplyScale()
 {
-    if (!mIsChild)
+    if (mIsChild)
     {
-        SetPosition(mWindowSettings.x, mWindowSettings.y, mWindowSettings.width, mWindowSettings.height);
+        return;
     }
+    if (!mPlacedFromScreen)
+    {
+        // Placed from the theme: its settings say where at any scale.
+        SetPosition(mWindowSettings.x, mWindowSettings.y, mWindowSettings.width, mWindowSettings.height);
+        return;
+    }
+    // Placed by a module from the screen: keep the rectangle at the new scale, then let the
+    // module place it again by its own rules.
+    RECT current = { LONG(mPosition.x), LONG(mPosition.y), LONG(mPosition.x + mSize.width), LONG(mPosition.y + mSize.height) };
+    if (ScaleForRect(current) == mScale)
+    {
+        return;
+    }
+    SetPosition(mPosition.x, mPosition.y, mSize.width, mSize.height);
+    this->msgHandler->HandleMessage(this->window, WM_SCALECHANGE, 0, 0, this);
 }
 
 
@@ -989,7 +1004,9 @@ LRESULT WINAPI Window::HandleMessage(HWND window, UINT msg, WPARAM wParam, LPARA
     case WM_DPICHANGED:
         if (!mIsChild)
         {
-            // The rectangle Windows suggests assumes Windows' own scaling: lay out again.
+            // The rectangle Windows suggests assumes Windows' own scaling: lay out again, with
+            // the scale settings read afresh (the display settings just changed).
+            Scale::Reload();
             ReapplyScale();
             return 0;
         }
@@ -2146,6 +2163,7 @@ void Window::SetPosition(float x, float y, float width, float height, LPARAM ext
     const float scale = ScaleForRect(target);
     mPlacementScaleHint = scale;
     SetPosition(Distance(x / scale), Distance(y / scale), Distance(width / scale), Distance(height / scale), extra);
+    mPlacedFromScreen = true;
     return;
   }
   SetPosition(Distance(x), Distance(y), Distance(width), Distance(height), extra);
@@ -2189,6 +2207,10 @@ void Window::SetPosition(Distance x, Distance y, Distance width, Distance height
     // rect in layout units can be "right" on two monitors of different scales, so the order
     // of the candidates matters: the target monitor of a placement in screen pixels, then
     // where the window already is, then the primary monitor, then every other monitor.
+    if (mPlacementScaleHint <= 0.0f) {
+      // From the theme's settings (a screen-pixel placement sets the hint).
+      mPlacedFromScreen = false;
+    }
     auto evaluate = [&] (float s) {
       newSize = D2D1::SizeF(width.Evaluate(parentSize.width, s), height.Evaluate(parentSize.height, s));
       newPosition = D2D1::Point2F(x.Evaluate(parentSize.width, s), y.Evaluate(parentSize.height, s));
