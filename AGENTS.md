@@ -856,6 +856,9 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
     Cost measured with a 100-change volume flood: one UI-thread stall of ~88 ms when the OSD
     appears (was ~23 ms without the layered style); updates while visible stay fast (one paint
     per update under `Window::UpdateLock`, no re-placing when the position is unchanged).
+    Gotcha: `Window::SetText` without `evaluateText` only stores the text and does not repaint;
+    dropping the `Repaint()` after it left a visible OSD showing its first text (desktop 2 on
+    every switch). Smoke check "the visible OSD paints a new text".
   - **Desktop** (`OSDShowDesktop`, false in the module, true in every theme's `osd.rc`): after a
     nVWM switch, `ESCRITORIO 2` above the tray. nVWM posts the registered message
     `LiteStepTNG.VWMDesktopChanged` (`modules\Utilities\VWMMessages.h`; wParam = zero-based
