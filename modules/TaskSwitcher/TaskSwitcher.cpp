@@ -4,6 +4,7 @@
 //
 // Manages the alt-tab window.
 //-------------------------------------------------------------------------------------------------
+#include "../ModuleKit/Scale.hpp"
 #include "TaskSwitcher.hpp"
 
 #include "../CoreCom/Core.h"
@@ -176,12 +177,15 @@ void TaskSwitcher::Show(int delta) {
 
   float height = mLayoutSettings.mPadding.top + mLayoutSettings.mPadding.bottom + ((int)mShownWindows.size() - 1) / mWindowsPerRow * (mTaskSize.height + mLayoutSettings.mRowSpacing) + mTaskSize.height;
 
+  // Centred on the primary monitor's work area. height is in layout units (the theme's
+  // pixels): so is the y passed with it, which the UI scale multiplies back to the screen.
   const MonitorInfo::Monitor &primaryMonitor = nCore::FetchMonitorInfo().GetMonitor(0);
+  const float scale = Scale::ForRect(primaryMonitor.rect);
   mWindow->SetPosition(
     mWindow->GetDrawingSettings()->x,
-    primaryMonitor.workAreaHeight / 2.0f - height / 2.0f + (float)primaryMonitor.workArea.top,
-    mWindow->GetDrawingSettings()->width, 
-    height);
+    Distance((primaryMonitor.workAreaHeight / 2.0f + (float)primaryMonitor.workArea.top) / scale - height / 2.0f),
+    mWindow->GetDrawingSettings()->width,
+    Distance(height));
 
   mWindow->Show(SW_SHOWNORMAL);
     

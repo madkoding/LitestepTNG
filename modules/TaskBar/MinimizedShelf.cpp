@@ -4,6 +4,7 @@
 //
 // See MinimizedShelf.hpp.
 //-------------------------------------------------------------------------------------------------
+#include "../ModuleKit/Scale.hpp"
 #include "../ModuleKit/LiteStep.h"
 #include "../ModuleKit/LSModule.hpp"
 #include "../ModuleKit/FrameClock.hpp"
@@ -242,10 +243,21 @@ bool MinimizedShelf::Accepts(HWND window) const {
 }
 
 
-bool MinimizedShelf::ComputeRect(HWND window, HTHUMBNAIL thumbnail, RECT &rect, bool *atBottom) const {
+bool MinimizedShelf::ComputeRect(HWND window, HTHUMBNAIL thumbnail, RECT &rect, bool *atBottom,
+    int *paddingOut) const {
   RECT button;
   if (!WindowManager::GetButtonRect(window, &button)) {
     return false;
+  }
+
+  // The theme's sizes are layout units; this works in screen pixels on the button's monitor.
+  const float scale = Scale::ForRect(button);
+  const int thumbHeight = int(mThumbHeight * scale + 0.5f);
+  const int maxThumbWidth = int(mMaxThumbWidth * scale + 0.5f);
+  const int gap = int(mGap * scale + 0.5f);
+  const int padding = int(mPadding * scale + 0.5f);
+  if (paddingOut != nullptr) {
+    *paddingOut = padding;
   }
 
   // The window's shape: its own content if DWM knows it, else its restored rectangle.
@@ -265,14 +277,14 @@ bool MinimizedShelf::ComputeRect(HWND window, HTHUMBNAIL thumbnail, RECT &rect, 
   // As wide as the button (within MaxThumbWidth), as high as that width allows (within
   // ThumbHeight).
   const int buttonWidth = button.right - button.left;
-  int width = std::min(mMaxThumbWidth, std::max(buttonWidth - 2 * mPadding, mThumbHeight / 2));
+  int width = std::min(maxThumbWidth, std::max(buttonWidth - 2 * padding, thumbHeight / 2));
   int height = int(width / aspect + 0.5f);
-  if (height > mThumbHeight) {
-    height = mThumbHeight;
+  if (height > thumbHeight) {
+    height = thumbHeight;
     width = int(height * aspect + 0.5f);
   }
-  width += 2 * mPadding;
-  height += 2 * mPadding;
+  width += 2 * padding;
+  height += 2 * padding;
 
   // Centred on the button, on the desktop's side of the taskbar, on the button's monitor.
   MONITORINFO monitor = { sizeof(monitor) };
@@ -285,10 +297,10 @@ bool MinimizedShelf::ComputeRect(HWND window, HTHUMBNAIL thumbnail, RECT &rect, 
   rect.left = std::max(int(monitor.rcMonitor.left), std::min(centerX - width / 2, int(monitor.rcMonitor.right) - width));
   rect.right = rect.left + width;
   if (taskbarAtBottom) {
-    rect.bottom = button.top - mGap;
+    rect.bottom = button.top - gap;
     rect.top = rect.bottom - height;
   } else {
-    rect.top = button.bottom + mGap;
+    rect.top = button.bottom + gap;
     rect.bottom = rect.top + height;
   }
   return true;
@@ -299,8 +311,9 @@ void MinimizedShelf::Reposition() {
   for (auto &thumb : mThumbs) {
     RECT rect;
     bool atBottom = true;
-    if (ComputeRect(thumb->GetTarget(), thumb->GetThumbnail(), rect, &atBottom)) {
-      thumb->Place(rect, mPadding, atBottom);
+    int padding = mPadding;
+    if (ComputeRect(thumb->GetTarget(), thumb->GetThumbnail(), rect, &atBottom, &padding)) {
+      thumb->Place(rect, padding, atBottom);
     } else if (thumb->GetWindow()->IsVisible()) {
       // Its button is gone (a refresh in progress, a window no taskbar shows): no place.
       thumb->GetWindow()->Hide();

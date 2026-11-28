@@ -84,4 +84,9 @@ public:
 
   // Vertical tiling mode. Clamp, Tile, or Mirror. Default: Tile
   TCHAR tilingModeY[32];
+
+  // How a scaled image is resampled. Linear (default), Nearest, or Auto: nearest-neighbour
+  // when the UI scale is a whole number of 2 or more (pixel art stays crisp at 200 %),
+  // linear otherwise.
+  TCHAR imageInterpolation[16];
 };

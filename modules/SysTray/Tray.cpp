@@ -107,14 +107,17 @@ void Tray::LoadSettings() {
   const float refWidth = (float)primary.width;
   const float refHeight = (float)primary.height;
 
+  // The position is in screen pixels; the sizes, which the icons are laid out in, in layout
+  // units (the theme's pixels, which the UI scale multiplies).
+  const float scale = mWindow->GetScale();
   mTargetSize = D2D1::SizeF(
-    drawingSettings->width.Evaluate(refWidth),
-    drawingSettings->height.Evaluate(refHeight)
+    drawingSettings->width.Evaluate(refWidth, scale) / scale,
+    drawingSettings->height.Evaluate(refHeight, scale) / scale
   );
 
   mTargetPosition = D2D1::Point2F(
-    drawingSettings->x.Evaluate(refWidth),
-    drawingSettings->y.Evaluate(refHeight)
+    drawingSettings->x.Evaluate(refWidth, scale),
+    drawingSettings->y.Evaluate(refHeight, scale)
   );
 
   mOverflowAction = mSettings->GetEnum<OverflowAction>(L"OverflowAction", {
@@ -126,9 +129,9 @@ void Tray::LoadSettings() {
   }, OverflowAction::None);
 
   if (mOverflowAction == OverflowAction::SizeLeft || mOverflowAction == OverflowAction::SizeRight) {
-    mMinLength = mSettings->GetDistance(L"MinWidth", mTargetSize.width).Evaluate(refWidth);
+    mMinLength = mSettings->GetDistance(L"MinWidth", mTargetSize.width).Evaluate(refWidth, scale) / scale;
   } else {
-    mMinLength = mSettings->GetDistance(L"MinHeight", mTargetSize.height).Evaluate(refHeight);
+    mMinLength = mSettings->GetDistance(L"MinHeight", mTargetSize.height).Evaluate(refHeight, scale) / scale;
   }
 
   mSettings->GetLine(L"OnResize", mOnResize, _countof(mOnResize), nullptr);
@@ -234,7 +237,9 @@ void Tray::RemoveIcon(TrayIcon *pIcon) {
 /// </summary>
 void Tray::Relayout() {
   Window::UpdateLock lock(mWindow);
-  D2D1_SIZE_F const &size = mWindow->GetSize();
+  // Layout units: the icons are children. The window itself is placed in screen pixels.
+  const D2D1_SIZE_F size = mWindow->GetLayoutSize();
+  const float scale = mWindow->GetScale();
 
   switch (mOverflowAction) {
   case OverflowAction::SizeRight:
@@ -253,10 +258,10 @@ void Tray::Relayout() {
 
     if (size.width != requiredWidth) {
       mWindow->SetPosition(
-        float(mOverflowAction == OverflowAction::SizeRight ? mTargetPosition.x : mTargetPosition.x - (requiredWidth - mTargetSize.width)),
+        float(mOverflowAction == OverflowAction::SizeRight ? mTargetPosition.x : mTargetPosition.x - (requiredWidth - mTargetSize.width) * scale),
         mTargetPosition.y,
-        (float)requiredWidth,
-        mTargetSize.height,
+        (float)requiredWidth * scale,
+        mTargetSize.height * scale,
         1
         );
       }
@@ -279,9 +284,9 @@ void Tray::Relayout() {
     if (size.height != requiredHeight) {
       mWindow->SetPosition(
         mTargetPosition.x,
-        float(mOverflowAction == OverflowAction::SizeDown ? mTargetPosition.y : mTargetPosition.y - (requiredHeight - mTargetSize.height)),
-        mTargetSize.width,
-        (float)requiredHeight,
+        float(mOverflowAction == OverflowAction::SizeDown ? mTargetPosition.y : mTargetPosition.y - (requiredHeight - mTargetSize.height) * scale),
+        mTargetSize.width * scale,
+        (float)requiredHeight * scale,
         1
         );
       }

@@ -89,6 +89,26 @@ namespace {
 }
 
 
+std::shared_ptr<const ShapeMask> ShapeMasks::Resized(const ShapeMask &source, int width, int height) {
+  if (width <= 0 || height <= 0 || width > 16384 || height > 16384 || source.width <= 0 || source.height <= 0) {
+    return nullptr;
+  }
+  auto mask = std::make_shared<ShapeMask>();
+  mask->width = width;
+  mask->height = height;
+  mask->key = source.key + L"|" + std::to_wstring(width) + L"x" + std::to_wstring(height);
+  mask->alpha.resize(size_t(width) * height);
+  for (int y = 0; y < height; ++y) {
+    const int sy = std::min(source.height - 1, int((y + 0.5f) * source.height / height));
+    for (int x = 0; x < width; ++x) {
+      const int sx = std::min(source.width - 1, int((x + 0.5f) * source.width / width));
+      mask->alpha[size_t(y) * width + x] = source.alpha[size_t(sy) * source.width + sx];
+    }
+  }
+  return mask;
+}
+
+
 std::shared_ptr<const ShapeMask> ShapeMasks::FromBrush(const BrushSettings &brush, int width, int height) {
   if (_wcsicmp(brush.brushType, L"Image") != 0 || brush.image == nullptr || brush.image[0] == L'\0' ||
       width <= 0 || height <= 0 || width > 16384 || height > 16384) {

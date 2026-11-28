@@ -37,6 +37,9 @@ BrushSettings::BrushSettings() {
   StringCchCopy(this->imageScalingMode, sizeof(this->imageScalingMode), L"Tile");
   StringCchCopy(this->tilingModeX, sizeof(this->tilingModeX), L"Tile");
   StringCchCopy(this->tilingModeY, sizeof(this->tilingModeY), L"Tile");
+  // A theme sets it once with a plain "ImageInterpolation" line; <Prefix>ImageInterpolation
+  // overrides it.
+  LiteStep::GetRCString(L"ImageInterpolation", this->imageInterpolation, L"Linear", _countof(this->imageInterpolation));
 }
 
 
@@ -62,6 +65,7 @@ BrushSettings::BrushSettings(const BrushSettings &source) {
   StringCchCopy(this->imageScalingMode, sizeof(this->imageScalingMode), source.imageScalingMode);
   StringCchCopy(this->tilingModeX, sizeof(this->tilingModeX), source.tilingModeX);
   StringCchCopy(this->tilingModeY, sizeof(this->tilingModeY), source.tilingModeY);
+  StringCchCopy(this->imageInterpolation, _countof(this->imageInterpolation), source.imageInterpolation);
 }
 
 
@@ -109,6 +113,7 @@ void BrushSettings::Load(const Settings * settings, const BrushSettings * defaul
   this->imageRotation = settings->GetFloat(L"ImageRotation", defaults->imageRotation);
   settings->GetString(L"ImageScalingMode", this->imageScalingMode, sizeof(this->imageScalingMode), defaults->imageScalingMode);
   settings->GetString(L"TilingModeX", this->tilingModeX, sizeof(this->tilingModeX), defaults->tilingModeX);
+  settings->GetString(L"ImageInterpolation", this->imageInterpolation, _countof(this->imageInterpolation), defaults->imageInterpolation);
   settings->GetString(L"TilingModeY", this->tilingModeY, sizeof(this->tilingModeY), defaults->tilingModeY);
 }
 

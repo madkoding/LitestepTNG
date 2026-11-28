@@ -469,6 +469,17 @@ HRESULT Brush::LoadImageFile(ID2D1RenderTarget *renderTarget, LPCTSTR image, ID2
     if (SUCCEEDED(hr)) {
       hr = renderTarget->CreateBitmapBrush(bitmap, reinterpret_cast<ID2D1BitmapBrush**>(brush));
     }
+    if (SUCCEEDED(hr) && this->brushSettings != nullptr) {
+      // The render target's DPI is 96 * the UI scale.
+      FLOAT dpiX = 96.0f, dpiY = 96.0f;
+      renderTarget->GetDpi(&dpiX, &dpiY);
+      const float scale = dpiX / 96.0f;
+      const LPCWSTR mode = this->brushSettings->imageInterpolation;
+      const bool wholeScale = scale >= 2.0f && scale == floorf(scale);
+      if (_wcsicmp(mode, L"Nearest") == 0 || (_wcsicmp(mode, L"Auto") == 0 && wholeScale)) {
+        reinterpret_cast<ID2D1BitmapBrush*>(*brush)->SetInterpolationMode(D2D1_BITMAP_INTERPOLATION_MODE_NEAREST_NEIGHBOR);
+      }
+    }
 
     DeleteObject(hBitmap);
     SAFERELEASE(wicBitmap);

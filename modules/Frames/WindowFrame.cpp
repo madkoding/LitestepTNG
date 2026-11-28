@@ -116,6 +116,8 @@ WindowFrame::Body::Body() : Drawable(L"FrameBody") {
   mStateRender.Load(sInitData, mSettings);
   WindowSettings windowSettings;
   windowSettings.Load(mSettings, &sBarDefaults);
+  // It covers another program's title bar: Windows' own scale of the monitor, not LSScale.
+  mWindow->UseMonitorDpiOnly();
   mWindow->Initialize(windowSettings, &mStateRender);
 
   // Clicks go through to whatever is underneath: the target's own resize borders, or
@@ -271,6 +273,8 @@ WindowFrame::WindowFrame(HWND target) : Drawable(L"Frame"), mTarget(target), mAc
 
   WindowSettings windowSettings;
   windowSettings.Load(mSettings, &sBarDefaults);
+  // It covers another program's title bar: Windows' own scale of the monitor, not LSScale.
+  mWindow->UseMonitorDpiOnly();
   mWindow->Initialize(windowSettings, &mStateRender);
 
   mTitlePart.reset(new Part(this, L"Title", Role::Title));

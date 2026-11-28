@@ -85,10 +85,12 @@ TaskThumbnail::TaskThumbnail(
 
     properties.dwFlags = DWM_TNP_VISIBLE | DWM_TNP_RECTDESTINATION;
     properties.fVisible = TRUE;
-    properties.rcDestination.bottom = LONG(y + height) - mThumbnailSettings.mThumbnailMargins.bottom - verticalOffset;
-    properties.rcDestination.top = LONG(y) + mThumbnailSettings.mThumbnailMargins.top + verticalOffset;
-    properties.rcDestination.left = LONG(x) + mThumbnailSettings.mThumbnailMargins.left + horizontalOffset;
-    properties.rcDestination.right = LONG(x + width) - mThumbnailSettings.mThumbnailMargins.right - horizontalOffset;
+    // Worked out in layout units; DWM places thumbnails in the window's screen pixels.
+    const float ui = mWindow->GetScale();
+    properties.rcDestination.bottom = LONG((LONG(y + height) - mThumbnailSettings.mThumbnailMargins.bottom - verticalOffset) * ui);
+    properties.rcDestination.top = LONG((LONG(y) + mThumbnailSettings.mThumbnailMargins.top + verticalOffset) * ui);
+    properties.rcDestination.left = LONG((LONG(x) + mThumbnailSettings.mThumbnailMargins.left + horizontalOffset) * ui);
+    properties.rcDestination.right = LONG((LONG(x + width) - mThumbnailSettings.mThumbnailMargins.right - horizontalOffset) * ui);
 
     DwmUpdateThumbnailProperties(mThumbnail, &properties);
 
@@ -102,8 +104,8 @@ TaskThumbnail::TaskThumbnail(
     RECT r;
     mWindow->GetScreenRect(&r);
     mIconOverlayWindow->Initialize(mThumbnailSettings.mIconWindowSettings, &mIconStateRender);
-    mIconOverlayWindow->SetPosition(float(r.right - 32 - horizontalOffset - mThumbnailSettings.mThumbnailMargins.right + 4),
-        float(r.bottom - 32 - verticalOffset - mThumbnailSettings.mThumbnailMargins.bottom + 4), 32, 32);
+    mIconOverlayWindow->SetPosition(float(r.right) - (32 + horizontalOffset + mThumbnailSettings.mThumbnailMargins.right - 4) * ui,
+        float(r.bottom) - (32 + verticalOffset + mThumbnailSettings.mThumbnailMargins.bottom - 4) * ui, 32 * ui, 32 * ui);
 
     SetWindowPos(mIconOverlayWindow->GetWindowHandle(), HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
     SetWindowPos(mIconOverlayWindow->GetWindowHandle(), HWND_TOP, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
@@ -128,7 +130,8 @@ void TaskThumbnail::UpdateIconPosition()
 {
     RECT r;
     mWindow->GetScreenRect(&r);
-    mIconOverlayWindow->SetPosition((float)r.right - 32, (float)r.bottom - 32, 32, 32);
+    const float ui = mWindow->GetScale();
+    mIconOverlayWindow->SetPosition((float)r.right - 32 * ui, (float)r.bottom - 32 * ui, 32 * ui, 32 * ui);
 
     SetWindowPos(mIconOverlayWindow->GetWindowHandle(), HWND_TOP,
         0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);

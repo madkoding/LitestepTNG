@@ -80,7 +80,7 @@ void Tooltip::Show(LPCWSTR text, LPRECT position) {
   float width = mWindow->GetSize().width;
   float height = mWindow->GetSize().height;
   float x = (float)position->left + ((float)position->right - (float)position->left) / 2.0f - width / 2.0f;
-  float y = (float)position->top - height - 5.0f;
+  float y = (float)position->top - height - 5.0f * mWindow->GetScale();
 
   // Whole pixels, so pixel fonts stay sharp.
   x = floorf(std::min<float>(std::max<float>((float)limits.left, x), (float)limits.right - width));

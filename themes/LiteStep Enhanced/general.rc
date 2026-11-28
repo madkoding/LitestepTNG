@@ -6,6 +6,9 @@ LiteStepVersion "0.25.0"
 ; Opcion GLOBAL: muestra TODO el texto en mayusculas (reloj, tareas, menus,
 ; username...). Implementada en el source (ModuleKit). Pon false para desactivar.
 TextUppercase true
+; Escala de la interfaz (menu > Escala): las imagenes pixel-art se amplian pixel a pixel
+; (nitidas) en escalas enteras como 200 %; en 125-175 % se suavizan.
+ImageInterpolation Auto
 
 MMDir  "$LiteStepDir$themes\$ThemeName$\"
 MMImg  "$LiteStepDir$themes\$ThemeName$\images\"

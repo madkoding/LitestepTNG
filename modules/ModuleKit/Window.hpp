@@ -184,6 +184,10 @@ public:
     // GetDrawingRect) is in layout units, which Direct2D scales by this.
     float GetScale() const;
 
+    // Before Initialize: this top-level window follows Windows' scale of its monitor only,
+    // ignoring LSScale (it has to match another program's window).
+    void UseMonitorDpiOnly();
+
     // The size of this window's content in layout units: the size children measure their
     // percentages against.
     D2D1_SIZE_F GetLayoutSize() const;
@@ -255,6 +259,8 @@ public:
 
     // Performs an animation.
     void SetAnimation(Distance x, Distance y, Distance width, Distance height, int duration, Easing::Type easing);
+    // Like SetPosition(float...): on a top-level window, screen pixels.
+    void SetAnimation(float x, float y, float width, float height, int duration, Easing::Type easing);
 
     // Registers a timer
     UINT_PTR SetCallbackTimer(UINT elapse, MessageHandler* msgHandler);
@@ -377,6 +383,11 @@ private:
     // Top-level only: the UI scale and the DPI the render target was made for.
     float mScale = 1.0f;
     float mRenderTargetScale = 1.0f;
+    // The shadow mask taken to screen pixels, kept while its source and size do not change.
+    std::shared_ptr<const struct ShapeMask> mShadowMaskSource, mShadowMaskScaled;
+    bool mMonitorDpiOnly = false;
+    // The scale for a top-level rectangle in screen pixels (LSScale or Windows' DPI).
+    float ScaleForRect(const RECT &rect) const;
 
     // Layout units of this window's content to physical pixels of its top-level window,
     // rounded outwards (for invalidation).

@@ -53,6 +53,16 @@ float Scale::ForRect(const RECT &rect) {
 }
 
 
+float Scale::MonitorDpiForRect(const RECT &rect) {
+  UINT dpiX = 0, dpiY = 0;
+  HMONITOR monitor = MonitorFromRect(&rect, MONITOR_DEFAULTTOPRIMARY);
+  if (FAILED(GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &dpiX, &dpiY)) || dpiX == 0) {
+    return 1.0f;
+  }
+  return float(dpiX) / 96.0f;
+}
+
+
 bool Scale::IsAuto() {
   Load();
   // Two different DPIs give the same answer only when a fixed value is set.

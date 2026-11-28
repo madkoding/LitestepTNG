@@ -22,6 +22,10 @@ namespace Scale {
   // The scale for a window whose physical rectangle is this.
   float ForRect(const RECT &rect);
 
+  // Windows' own scale of the monitor (its DPI / 96), whatever LSScale says. For windows that
+  // must match other programs' windows (Frames covers their title bars).
+  float MonitorDpiForRect(const RECT &rect);
+
   // True when the scale follows each monitor's DPI (no fixed value set).
   bool IsAuto();
 

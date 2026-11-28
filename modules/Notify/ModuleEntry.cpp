@@ -21,6 +21,7 @@
 //
 // Bangs: !NotifyTest ["app" ["title" ["text"]]], !NotifyClear [test]
 //-------------------------------------------------------------------------------------------------
+#include "../ModuleKit/Scale.hpp"
 #include "../ModuleKit/LiteStep.h"
 #include "../ModuleKit/LSModule.hpp"
 
@@ -83,11 +84,13 @@ static void CloseBox(std::vector<std::unique_ptr<NotificationBox>>::iterator box
 static void Relayout() {
   RECT area;
   SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
-  const float right = float(area.right - sMarginRight);
-  const float bottom = float(area.bottom - sMarginBottom);
+  // The margins and the spacing are the theme's pixels: at the work area's UI scale.
+  const float scale = Scale::ForRect(area);
+  const float right = float(area.right) - sMarginRight * scale;
+  const float bottom = float(area.bottom) - sMarginBottom * scale;
 
   for (;;) {
-    float y = float(area.top + sMarginTop);
+    float y = float(area.top) + sMarginTop * scale;
     size_t index = 0;
     for (; index < sBoxes.size(); ++index) {
       NotificationBox &box = *sBoxes[index];
@@ -96,7 +99,7 @@ static void Relayout() {
         break;
       }
       box.Place(right - box.GetWidth(), y, sMoveDuration);
-      y += box.GetHeight() + float(sSpacing);
+      y += box.GetHeight() + sSpacing * scale;
     }
 
     if (index == sBoxes.size()) {

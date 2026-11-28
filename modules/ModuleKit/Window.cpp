@@ -715,6 +715,18 @@ float Window::GetScale() const
 }
 
 
+void Window::UseMonitorDpiOnly()
+{
+    mMonitorDpiOnly = true;
+}
+
+
+float Window::ScaleForRect(const RECT &rect) const
+{
+    return mMonitorDpiOnly ? Scale::MonitorDpiForRect(rect) : Scale::ForRect(rect);
+}
+
+
 /// <summary>
 /// The size of this window's content in layout units.
 /// </summary>
@@ -1105,6 +1117,36 @@ void Window::UpdateShadow()
     if (shape.layers.empty() && !mShadow)
     {
         return;
+    }
+    if (mScale != 1.0f)
+    {
+        // The shape and the layers are layout units; the shadow window is screen pixels.
+        const float s = mScale;
+        shape.rect = D2D1::RectF(shape.rect.left * s, shape.rect.top * s, shape.rect.right * s, shape.rect.bottom * s);
+        for (State::CornerRadius *corner : { &shape.radii.topLeft, &shape.radii.topRight, &shape.radii.bottomRight, &shape.radii.bottomLeft })
+        {
+            corner->x *= s;
+            corner->y *= s;
+        }
+        for (State::ShadowLayer &layer : shape.layers)
+        {
+            layer.offsetX *= s;
+            layer.offsetY *= s;
+            layer.blurRadius *= s;
+            layer.spread *= s;
+        }
+        if (shape.mask)
+        {
+            const int width = int(std::ceil(shape.rect.right - shape.rect.left));
+            const int height = int(std::ceil(shape.rect.bottom - shape.rect.top));
+            if (mShadowMaskSource != shape.mask || !mShadowMaskScaled ||
+                mShadowMaskScaled->width != width || mShadowMaskScaled->height != height)
+            {
+                mShadowMaskSource = shape.mask;
+                mShadowMaskScaled = ShapeMasks::Resized(*shape.mask, width, height);
+            }
+            shape.mask = mShadowMaskScaled;
+        }
     }
     if (!mShadow)
     {
@@ -1744,6 +1786,20 @@ void Window::SetAlwaysOnTop(bool value)
 /// <param name="height">The height to animate to.</param>
 /// <param name="duration">The number of milliseconds to complete the animation in.</param>
 /// <param name="easing">The easing to use.</param>
+void Window::SetAnimation(float x, float y, float width, float height, int duration, Easing::Type easing)
+{
+    if (!mIsChild)
+    {
+        // Screen pixels, kept as layout units at the scale of the monitor they end on.
+        RECT target = { LONG(x), LONG(y), LONG(x + width), LONG(y + height) };
+        const float scale = ScaleForRect(target);
+        SetAnimation(Distance(x / scale), Distance(y / scale), Distance(width / scale), Distance(height / scale), duration, easing);
+        return;
+    }
+    SetAnimation(Distance(x), Distance(y), Distance(width), Distance(height), duration, easing);
+}
+
+
 void Window::SetAnimation(Distance x, Distance y, Distance width, Distance height, int duration, Easing::Type easing)
 {
     mAnimationTarget = Rect(x, y, x + width, y + height);
@@ -2039,7 +2095,7 @@ void Window::SetPosition(float x, float y, float width, float height, LPARAM ext
     // Screen pixels (module code places top-level windows from the screen). Kept as layout
     // units at the scale of the monitor they land on, so a later scale change re-lays them out.
     RECT target = { LONG(x), LONG(y), LONG(x + width), LONG(y + height) };
-    const float scale = Scale::ForRect(target);
+    const float scale = ScaleForRect(target);
     SetPosition(Distance(x / scale), Distance(y / scale), Distance(width / scale), Distance(height / scale), extra);
     return;
   }
@@ -2080,14 +2136,14 @@ void Window::SetPosition(Distance x, Distance y, Distance width, Distance height
     // The theme's pixels are layout units: multiplied by the scale of the monitor the window
     // lands on. Percentages measure the primary monitor, as before. Evaluated with the
     // primary monitor's scale first, then again if the window lands on another scale.
-    const POINT origin = { 0, 0 };
-    float scale = Scale::ForMonitor(MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY));
+    const RECT primaryRect = { 0, 0, 1, 1 };
+    float scale = ScaleForRect(primaryRect);
     for (int pass = 0; pass < 2; ++pass) {
       newSize = D2D1::SizeF(width.Evaluate(parentSize.width, scale), height.Evaluate(parentSize.height, scale));
       newPosition = D2D1::Point2F(x.Evaluate(parentSize.width, scale), y.Evaluate(parentSize.height, scale));
       RECT landed = { LONG(newPosition.x), LONG(newPosition.y),
         LONG(newPosition.x + newSize.width), LONG(newPosition.y + newSize.height) };
-      const float landedScale = Scale::ForRect(landed);
+      const float landedScale = ScaleForRect(landed);
       if (landedScale == scale) {
         break;
       }

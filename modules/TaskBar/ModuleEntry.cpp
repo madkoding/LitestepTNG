@@ -5,6 +5,7 @@
  *  Main .cpp file for the nTask module.
  *  
  * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
+#include "../ModuleKit/Scale.hpp"
 #include "../ModuleKit/LiteStep.h"
 #include "../ModuleKit/LSModule.hpp"
 #include "../ModuleKit/ErrorHandler.h"
@@ -122,10 +123,20 @@ static void SetTaskbarVariable(LPCWSTR name, LPCWSTR key, LPCWSTR value)
 }
 
 
-static void SetTaskbarPixels(LPCWSTR name, LPCWSTR key, float value)
+// Writes a screen position or size as the layout units a window on a monitor of this scale
+// evaluates back to those pixels (Window::SetPosition multiplies the theme's pixels by it).
+static void SetTaskbarPixels(LPCWSTR name, LPCWSTR key, float pixels, float scale)
 {
     WCHAR text[32];
-    StringCchPrintfW(text, _countof(text), L"%d", int(value + (value < 0 ? -0.5f : 0.5f)));
+    const float pixelsRounded = float(int(pixels + (pixels < 0 ? -0.5f : 0.5f)));
+    if (scale == 1.0f)
+    {
+        StringCchPrintfW(text, _countof(text), L"%d", int(pixelsRounded));
+    }
+    else
+    {
+        StringCchPrintfW(text, _countof(text), L"%.4f", pixelsRounded / scale);
+    }
     SetTaskbarVariable(name, key, text);
 }
 
@@ -145,10 +156,12 @@ static void CreateMonitorCopy(LPCWSTR taskbarName, const Settings &settings, UIN
 
     // ScreenX/Y/Width/Height, else the taskbar's own geometry, measured against this monitor
     // (a primary taskbar often leaves room for a start button or a tray the copies lack).
-    auto distance = [&settings] (LPCWSTR copyKey, LPCWSTR key, float defaultValue, float length) {
-        return settings.GetDistance(copyKey, settings.GetDistance(key, defaultValue)).Evaluate(length);
+    // The theme's pixels at the scale of that monitor.
+    const float scale = Scale::ForRect(monitor.rect);
+    auto distance = [&settings, scale] (LPCWSTR copyKey, LPCWSTR key, float defaultValue, float length) {
+        return settings.GetDistance(copyKey, settings.GetDistance(key, defaultValue)).Evaluate(length, scale);
     };
-    const float width = distance(L"ScreenWidth", L"Width", float(GetSystemMetrics(SM_CXSCREEN)), float(monitor.width));
+    const float width = distance(L"ScreenWidth", L"Width", float(GetSystemMetrics(SM_CXSCREEN)) / scale, float(monitor.width));
     const float height = distance(L"ScreenHeight", L"Height", 36.0f, float(monitor.height));
     const float x = distance(L"ScreenX", L"X", 0.0f, float(monitor.width));
     const float y = distance(L"ScreenY", L"Y", 0.0f, float(monitor.height));
@@ -157,10 +170,10 @@ static void CreateMonitorCopy(LPCWSTR taskbarName, const Settings &settings, UIN
     StringCchPrintfW(index, _countof(index), L"%u", monitorIndex);
     SetTaskbarVariable(copyName, L"Group", taskbarName);
     SetTaskbarVariable(copyName, L"Monitor", index);
-    SetTaskbarPixels(copyName, L"X", monitor.rect.left + x);
-    SetTaskbarPixels(copyName, L"Y", monitor.rect.top + y);
-    SetTaskbarPixels(copyName, L"Width", width);
-    SetTaskbarPixels(copyName, L"Height", height);
+    SetTaskbarPixels(copyName, L"X", monitor.rect.left + x, scale);
+    SetTaskbarPixels(copyName, L"Y", monitor.rect.top + y, scale);
+    SetTaskbarPixels(copyName, L"Width", width, scale);
+    SetTaskbarPixels(copyName, L"Height", height, scale);
 
     gTaskbars.emplace(std::piecewise_construct, std::forward_as_tuple(copyName), std::forward_as_tuple(copyName));
     sMonitorCopies.insert(copyName);
