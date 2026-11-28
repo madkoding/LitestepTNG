@@ -5,7 +5,8 @@
 #
 # It takes the foreground for about a second, twice (the second switch goes back to the window
 # that was active). So it only runs when nobody has touched the keyboard or the mouse for
-# -IdleSeconds, waiting up to -WaitSeconds for that.
+# -IdleSeconds, waiting up to -WaitSeconds for that; the hung window is only made then, and
+# the machine must still be idle when it is ready.
 param([int]$IdleSeconds = 45, [int]$WaitSeconds = 360)
 $s = $PSScriptRoot
 Add-Type @'
@@ -41,40 +42,46 @@ $handler = [A]::ChildByClass($lsPid, 'LSTaskSwitcherMessageHandler')
 if ($switcher -eq [IntPtr]::Zero -or $handler -eq [IntPtr]::Zero) { return }
 
 $log = "$env:TEMP\ls-hung-window.log"
-Remove-Item $log -ErrorAction SilentlyContinue
-$hp = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$s\hung-window.ps1`" -HangAfterMs 4000 -HangMs 900000" -PassThru -WindowStyle Hidden
-try {
-  $target = [IntPtr]::Zero
-  foreach ($i in 1..30) {
-    Start-Sleep -Milliseconds 500
-    $line = Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -match '^shown handle (\d+)' } | Select-Object -First 1
-    if ($line) { $target = [IntPtr][long]($line -replace '\D', ''); break }
-  }
-  if (-not [A]::IsWindow($target)) { 'the test window did not appear: stopping'; return }
-  Start-Sleep -Seconds 11
-  "test window hung: $([A]::IsHungAppWindow($target))"
-  if (-not [A]::IsHungAppWindow($target)) { 'the test window is not hung: stopping'; return }
-
+$deadline = (Get-Date).AddSeconds($WaitSeconds)
+$ran = $false
+while (-not $ran -and (Get-Date) -lt $deadline) {
   # Only when the machine is not being used.
-  $waited = 0
-  while ([A]::IdleSeconds() -lt $IdleSeconds -and $waited -lt $WaitSeconds) { Start-Sleep -Seconds 5; $waited += 5 }
-  if ([A]::IdleSeconds() -lt $IdleSeconds) { "the machine was in use for $WaitSeconds s: not run"; return }
-  "idle for $([int][A]::IdleSeconds()) s: running"
+  while ([A]::IdleSeconds() -lt $IdleSeconds -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 5 }
+  if ([A]::IdleSeconds() -lt $IdleSeconds) { break }
 
-  $original = [A]::GetForegroundWindow()
-  foreach ($round in 1, 2) {
-    [void][A]::PostMessage($handler, 0x0312, [IntPtr]1, [IntPtr]::Zero)      # WM_HOTKEY, Alt+Tab
-    Start-Sleep -Milliseconds 350
-    $shown = [A]::IsWindowVisible($switcher)
-    [void][A]::PostMessage($switcher, 0x0101, [IntPtr]0x12, [IntPtr]::Zero)  # WM_KEYUP, VK_MENU
-    Start-Sleep -Milliseconds 500
-    "round ${round}: switcher shown: $shown, hidden again: $(-not [A]::IsWindowVisible($switcher)), shell answers: $([A]::Ping($handler)) ms"
+  Remove-Item $log -ErrorAction SilentlyContinue
+  $hp = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$s\hung-window.ps1`" -HangAfterMs 4000 -HangMs 120000" -PassThru -WindowStyle Hidden
+  try {
+    $target = [IntPtr]::Zero
+    foreach ($i in 1..30) {
+      Start-Sleep -Milliseconds 500
+      $line = Get-Content $log -ErrorAction SilentlyContinue | Where-Object { $_ -match '^shown handle (\d+)' } | Select-Object -First 1
+      if ($line) { $target = [IntPtr][long]($line -replace '\D', ''); break }
+    }
+    if (-not [A]::IsWindow($target)) { 'the test window did not appear: stopping'; return }
+    Start-Sleep -Seconds 11
+    if (-not [A]::IsHungAppWindow($target)) { 'the test window is not hung: stopping'; return }
+    # Someone came back while it was being prepared: wait again.
+    if ([A]::IdleSeconds() -lt [math]::Min($IdleSeconds, 15)) { continue }
+    "idle for $([int][A]::IdleSeconds()) s, test window hung: running at $(Get-Date -Format HH:mm:ss)"
+
+    $original = [A]::GetForegroundWindow()
+    foreach ($round in 1, 2) {
+      [void][A]::PostMessage($handler, 0x0312, [IntPtr]1, [IntPtr]::Zero)      # WM_HOTKEY, Alt+Tab
+      Start-Sleep -Milliseconds 350
+      $shown = [A]::IsWindowVisible($switcher)
+      [void][A]::PostMessage($switcher, 0x0101, [IntPtr]0x12, [IntPtr]::Zero)  # WM_KEYUP, VK_MENU
+      Start-Sleep -Milliseconds 500
+      "round ${round}: switcher shown: $shown, hidden again: $(-not [A]::IsWindowVisible($switcher)), shell answers: $([A]::Ping($handler)) ms"
+    }
+    "foreground back on the original window: $([A]::GetForegroundWindow() -eq $original)"
+    $ran = $true
+  } finally {
+    # Ending the hung program is what delivers the pending icon replies.
+    if (-not $hp.HasExited) { Stop-Process -Id $hp.Id -Force }
+    Start-Sleep -Seconds 3
   }
-  "foreground back on the original window: $([A]::GetForegroundWindow() -eq $original)"
-} finally {
-  # Ending the hung program is what delivers the pending icon replies.
-  if (-not $hp.HasExited) { Stop-Process -Id $hp.Id -Force }
-  Start-Sleep -Seconds 3
-  $ls.Refresh()
-  "after the hung program ended: litestep alive: $(-not $ls.HasExited), same process: $((Get-Process litestep -ErrorAction SilentlyContinue).Id -eq $lsPid)"
 }
+if (-not $ran) { "the machine was in use for $WaitSeconds s: not run" }
+$ls.Refresh()
+"litestep alive: $(-not $ls.HasExited), same process: $((Get-Process litestep -ErrorAction SilentlyContinue).Id -eq $lsPid), ran: $ran"
