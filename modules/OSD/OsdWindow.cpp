@@ -110,6 +110,9 @@ void OsdWindow::ShowText(LPCWSTR text, Where where, HMONITOR monitor) {
   }
   if (!visible) {
     mWindow->Show();
+  } else {
+    // SetText (without [dynamic text]) only stores the text: it does not repaint.
+    mWindow->Repaint();
   }
   StartHideTimer();
 }

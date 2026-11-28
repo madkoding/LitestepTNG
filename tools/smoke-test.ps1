@@ -146,6 +146,25 @@ if ($loaded -contains 'OSD.dll') {
     Start-Process (Join-Path $LiteStepDir 'litestep.exe') -ArgumentList '!OSDShow "smoke"'
     Check '!OSDShow shows the OSD' (Wait-Until { [Smoke]::Windows('LSOSDDrawable', 'OSD').Count -gt 0 })
     Check 'the OSD lets the mouse through' ([Smoke]::ClickThrough('LSOSDDrawable', 'OSD'))
+    # A new text while it is visible must be painted (SetText alone does not repaint).
+    Add-Type -AssemblyName System.Drawing
+    function Grab-Osd {
+        $r = [Smoke]::Windows('LSOSDDrawable', 'OSD')[0]
+        $bmp = New-Object System.Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
+        $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size); $g.Dispose()
+        $bmp
+    }
+    $before = Grab-Osd
+    Start-Process (Join-Path $LiteStepDir 'litestep.exe') -ArgumentList '!OSDShow "WWWWWWWWW"'
+    Start-Sleep -Milliseconds 400
+    $after = Grab-Osd
+    $changed = 0
+    for ($x = 0; $x -lt [Math]::Min($before.Width, $after.Width); $x += 2) {
+        for ($y = 0; $y -lt [Math]::Min($before.Height, $after.Height); $y += 2) {
+            if ($before.GetPixel($x, $y).ToArgb() -ne $after.GetPixel($x, $y).ToArgb()) { $changed++ }
+        }
+    }
+    Check 'the visible OSD paints a new text' ($changed -ge 50) "$changed pixels changed"
     Check 'the OSD hides by itself' (Wait-Until { [Smoke]::Windows('LSOSDDrawable', 'OSD').Count -eq 0 })
 }
 
