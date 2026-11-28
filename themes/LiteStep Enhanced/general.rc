@@ -62,3 +62,6 @@ include "$LiteStepDir$config\hotkeys.rc"
 *HotKey WINSHIFT 2  !VWMSend 2
 *HotKey WINSHIFT 3  !VWMSend 3
 *HotKey WINSHIFT 4  !VWMSend 4
+; Cambiar al escritorio virtual anterior / siguiente (del ultimo vuelve al primero).
+*HotKey CTRLALT LEFT  !VWMPrev
+*HotKey CTRLALT RIGHT !VWMNext
