@@ -84,3 +84,16 @@ float ScaleLogic::SelfConsistent(const std::vector<float> &candidates,
   }
   return candidates.empty() ? 1.0f : candidates.front();
 }
+
+
+float ScaleLogic::Snap(float scale, int stepPercent) {
+  if (stepPercent <= 0) {
+    return scale;
+  }
+  const float step = float(stepPercent) / 100.0f;
+  float snapped = std::floor(scale / step + 0.5f + 0.0001f) * step;
+  if (snapped < step) {
+    snapped = step;
+  }
+  return snapped;
+}

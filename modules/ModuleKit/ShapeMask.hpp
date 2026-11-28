@@ -32,11 +32,7 @@ namespace ShapeMasks {
   /// The mask of a background brush of type Image at the given size, or nullptr for any other
   /// brush (or an image that cannot be read).
   /// </summary>
-  std::shared_ptr<const ShapeMask> FromBrush(const BrushSettings &brush, int width, int height);
-
-  /// <summary>
-  /// A mask resampled to another size (nearest pixel): a mask built in layout units, taken to
-  /// the window's screen pixels at a UI scale, as Direct2D scales the picture itself.
-  /// </summary>
-  std::shared_ptr<const ShapeMask> Resized(const ShapeMask &mask, int width, int height);
+  /// width/height are screen pixels; scale is the UI scale they were made at (the brush's
+  /// layout, edges included, is in layout units).
+  std::shared_ptr<const ShapeMask> FromBrush(const BrushSettings &brush, int width, int height, float scale = 1.0f);
 }

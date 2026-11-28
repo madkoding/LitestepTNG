@@ -274,8 +274,8 @@ void Popup::Show(int x, int y)
 
 void Popup::Size(LPRECT limits)
 {
-    // The scale of the monitor the popup opens on (limits are its screen pixels).
-    const float scale = Scale::ForRect(*limits);
+    // The scale of the monitor the popup opens on.
+    const float scale = Scale::ForRect(mOpenRect);
     mSizedScale = scale;
 
     // Work out the desired item
@@ -383,8 +383,10 @@ void Popup::Place(LPRECT position)
       limits = monInfo.GetMonitor(monInfo.MonitorFromRECT(*position)).workArea;
     }
 
-    // Sized again when it opens on a monitor of another scale.
-    if (!this->sized || Scale::ForRect(limits) != mSizedScale) {
+    // Sized again when it opens on a monitor of another scale (the monitor the popup opens
+    // on: an unconfined popup's limits are the whole virtual desktop).
+    mOpenRect = *position;
+    if (!this->sized || Scale::ForRect(mOpenRect) != mSizedScale) {
         Size(&limits);
     }
 

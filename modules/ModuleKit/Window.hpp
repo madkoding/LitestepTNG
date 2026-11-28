@@ -389,8 +389,6 @@ private:
     float mAnimationScaleHint = 0.0f;
     // The window has been placed once (mScale is the scale of where it is).
     bool mPlaced = false;
-    // The shadow mask taken to screen pixels, kept while its source and size do not change.
-    std::shared_ptr<const struct ShapeMask> mShadowMaskSource, mShadowMaskScaled;
     bool mMonitorDpiOnly = false;
     // The scale for a top-level rectangle in screen pixels (LSScale or Windows' DPI).
     float ScaleForRect(const RECT &rect) const;

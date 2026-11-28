@@ -57,6 +57,18 @@ int main() {
   // A theme rect on the primary: its scale.
   CHECK(Near(SelfConsistent({ 1.0f, 1.5f }, [] (float) { return 1.0f; }), 1.0f));
 
+  // A theme's step (LSScaleStep, percent): the scale snaps to the nearest multiple, a tie
+  // going up, never below one step. 0 = no step.
+  CHECK(Near(Snap(1.25f, 50), 1.5f));
+  CHECK(Near(Snap(1.75f, 50), 2.0f));
+  CHECK(Near(Snap(1.5f, 50), 1.5f));
+  CHECK(Near(Snap(1.1f, 50), 1.0f));
+  CHECK(Near(Snap(2.2f, 50), 2.0f));
+  CHECK(Near(Snap(0.75f, 50), 1.0f));
+  CHECK(Near(Snap(0.5f, 100), 1.0f));
+  CHECK(Near(Snap(1.25f, 0), 1.25f));
+  CHECK(Near(Snap(1.25f, 25), 1.25f));
+
   if (gFailures == 0) std::cout << "all scale logic checks passed\n";
   return gFailures;
 }

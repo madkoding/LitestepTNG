@@ -447,13 +447,30 @@ Spec and plan: `docs\superpowers\specs\2026-11-28-hidpi-scale-design.md`,
   out blurry at 150 %). Desktop icons are requested at their size × scale.
 - **Text:** `TextAntiAliasMode Aliased` (pixel fonts) becomes Grayscale at a fractional scale
   (`Window::EffectiveTextAntialiasMode`): a pixel font at 1.5 × its size has uneven strokes.
+- **Theme step:** `LSScaleStep <percent>` snaps the scale to a multiple of it
+  (`ScaleLogic::Snap`, ties go up, never below one step). LiteStep Enhanced sets 50: the user
+  found 150 % and 200 % good and 125 % / 175 % "horrible" (at 1.25 every fourth pixel of the art
+  doubles and 9-slice pieces fall on quarter pixels), so 125 → 150 and 175 → 200 there. The
+  other themes have no step. `[Scale]` shows the effective value, and "[LSScale]" when an rc
+  line overrides the menu.
+- **Mixed-scale monitors** (laptop at 150 % + monitor at 100 %): a rect in layout units can fit
+  monitors of two scales, so `Window::SetPosition` takes the first *self-consistent* scale
+  (`ScaleLogic::SelfConsistent`): the target monitor's scale for a placement in screen pixels
+  (a hint set by the float overloads and `SetAnimation(float...)`), then where the window
+  already is, the primary, every monitor. Taskbar copies are placed in screen pixels on their
+  monitor. A scale change discards the device resources. To try it without changing Windows'
+  display settings: `HKCU\Software\LiteStepTNG  ScaleTestDpi = "\\.\DISPLAY3=144"` (auto mode
+  only; device names from `Screen.AllScreens`), `!Recycle`, then delete the value. Checked
+  2026-11-28 with the right monitor at 144: only its taskbar copy changed (26 → 39 px high, on
+  its monitor); every other window equal to the baseline.
 - **Checks:** `tools\window-snapshot.ps1` lists every LiteStep window rect; at 100 % it must
   equal a snapshot taken before a change. To try a scale without the menu:
   `litestep.exe "!LSScale 200"`, then `!LSScale auto` (both recycle). Verified 2026-11-28:
   100 % identical to the pre-branch baseline; 150 % and 200 %: bars, tray, taskbar copies,
   popups, notifications, OSD, desktop icons scaled and placed, smoke test passing at 200 %,
-  a posted click landing on the scaled tray icon. Not verified: `auto` on a monitor whose
-  Windows scale is not 100 % (none here), a window moving between monitors of different scale.
+  a posted click landing on the scaled tray icon; mixed scales through `ScaleTestDpi` (above).
+  Not verified: a monitor whose real Windows scale is not 100 % (none here), and a window
+  dragged by the user across monitors of different scales (WM_DPICHANGED path).
 
 ### Theme files (layout since 2026-11-25)
 - `theme.rc` is a header plus `include` lines; each area has its own file of ~50–150 lines

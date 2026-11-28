@@ -80,9 +80,13 @@ void OsdWindow::Place(Where where, HMONITOR monitor) {
   // primary one.
   // The theme's size and OSDBrightnessBottom are layout units: at that monitor's UI scale.
   const float scale = Scale::ForMonitor(monitor);
+  // Percentages measure the primary monitor, as for every top-level window.
+  const POINT origin = { 0, 0 };
+  MONITORINFO primary = { sizeof(MONITORINFO) };
+  GetMonitorInfoW(MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY), &primary);
   const D2D1_SIZE_F size = D2D1::SizeF(
-    mWindowSettings.width.Evaluate(float(info.rcMonitor.right - info.rcMonitor.left), scale),
-    mWindowSettings.height.Evaluate(float(info.rcMonitor.bottom - info.rcMonitor.top), scale));
+    mWindowSettings.width.Evaluate(float(primary.rcMonitor.right - primary.rcMonitor.left), scale),
+    mWindowSettings.height.Evaluate(float(primary.rcMonitor.bottom - primary.rcMonitor.top), scale));
   const RECT &area = info.rcWork;
   const float x = floorf(area.left + (area.right - area.left - size.width) / 2.0f);
   const float y = float(area.bottom) - mBrightnessBottom * scale - size.height;

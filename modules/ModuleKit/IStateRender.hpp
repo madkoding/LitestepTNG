@@ -24,5 +24,6 @@ public:
     virtual bool UpdateDWMColor(ARGB newColor, ID2D1RenderTarget* renderTarget) = 0;
     virtual void UpdateText(IStateWindowData *windowData) = 0;
     // The shape and shadow layers of the window's current state (ShadowWindow.hpp).
-    virtual void GetShadowShape(IStateWindowData *windowData, struct ShadowShape &shape) = 0;
+    // scale: the window's UI scale; a picture mask is made in screen pixels at it.
+    virtual void GetShadowShape(IStateWindowData *windowData, struct ShadowShape &shape, float scale) = 0;
 };

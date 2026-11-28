@@ -26,6 +26,11 @@ namespace ScaleLogic {
   // most likely scale first (for a window placed from screen pixels, its target monitor's).
   float SelfConsistent(const std::vector<float> &candidates, const std::function<float(float)> &landedScale);
 
+  // A theme that only looks right at some scales (pixel art at whole and half pixels) sets a
+  // step in percent: the scale snaps to the nearest multiple of it (a tie goes up), never
+  // below one step. stepPercent <= 0: unchanged.
+  float Snap(float scale, int stepPercent);
+
   // Layout units to whole physical pixels: lu * scale, rounded to the nearest.
   int ToPhysical(float lu, float scale);
 }

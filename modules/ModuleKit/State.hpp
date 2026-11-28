@@ -255,10 +255,11 @@ public:
 
   // The shape of the background picture at the window's size (ShapeMask.hpp), or nullptr
   // when the background is not a picture. Kept for the last size asked.
-  std::shared_ptr<const ShapeMask> GetShadowMask(const WindowData *windowData) const;
+  std::shared_ptr<const ShapeMask> GetShadowMask(const WindowData *windowData, float scale = 1.0f) const;
 
 private:
   mutable std::shared_ptr<const ShapeMask> mShadowMask;
+  mutable float mShadowMaskScale = 1.0f;
 
 public:
     void SetTextTrimmingGranuality(DWRITE_TRIMMING_GRANULARITY granularity);
