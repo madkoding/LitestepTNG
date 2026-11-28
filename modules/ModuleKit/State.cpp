@@ -267,7 +267,16 @@ void State::UpdatePosition(D2D1_RECT_F position, WindowData *windowData) {
   windowData->effectiveCornerRadii = NormalizeCornerRadii(windowData->drawingArea.rect, mStateSettings.cornerRadii);
   windowData->shadowLayers = mStateSettings.shadowLayers;
 
-  if ((windowData->drawingArea.rect.right - windowData->drawingArea.rect.left) > 0.0f &&
+  // Only a shape with a rounded corner needs a geometry: Paint draws a plain rectangle
+  // without one. This runs for every state of a window on every move (each frame of a
+  // sliding task button, each item of a popup being built), and almost all are rectangles.
+  const CornerRadii &radii = windowData->effectiveCornerRadii;
+  const bool rounded =
+    radii.topLeft.x > 0.0f || radii.topLeft.y > 0.0f || radii.topRight.x > 0.0f || radii.topRight.y > 0.0f ||
+    radii.bottomRight.x > 0.0f || radii.bottomRight.y > 0.0f || radii.bottomLeft.x > 0.0f || radii.bottomLeft.y > 0.0f;
+
+  if (rounded &&
+      (windowData->drawingArea.rect.right - windowData->drawingArea.rect.left) > 0.0f &&
       (windowData->drawingArea.rect.bottom - windowData->drawingArea.rect.top) > 0.0f) {
     ID2D1Geometry *geometry = nullptr;
     if (SUCCEEDED(CreateRoundedGeometry(windowData->drawingArea.rect, windowData->effectiveCornerRadii, &geometry))) {

@@ -11,8 +11,10 @@
 #include <strsafe.h>
 #include <string>
 #include <mutex>
+#include "../Utilities/ThreadStop.h"
 #include <thread>
 #include <atomic>
+#include <chrono>
 #include <vector>
 #include <mmdeviceapi.h>
 #include <endpointvolume.h>
@@ -245,6 +247,17 @@ static bool WinampPass(const std::vector<MediaRequest> &requests) {
 }
 
 
+// The result of a WinRT async operation, waiting at most three seconds for it: a media
+// program that hangs must not hold this thread (and the unload that waits for it) for ever.
+template <typename Async>
+static auto Within(Async const &operation) {
+  if (operation.wait_for(std::chrono::seconds(3)) != winrt::Windows::Foundation::AsyncStatus::Completed) {
+    throw winrt::hresult_error(HRESULT_FROM_WIN32(ERROR_TIMEOUT));
+  }
+  return operation.GetResults();
+}
+
+
 static void NowPlayingLoop() {
   try { winrt::init_apartment(winrt::apartment_type::multi_threaded); } catch (...) {}
   using namespace winrt::Windows::Media::Control;
@@ -263,7 +276,7 @@ static void NowPlayingLoop() {
     }
 
     try {
-      if (!mgr) mgr = GlobalSystemMediaTransportControlsSessionManager::RequestAsync().get();
+      if (!mgr) mgr = Within(GlobalSystemMediaTransportControlsSessionManager::RequestAsync());
 
       // With a selected player, only its own session counts.
       GlobalSystemMediaTransportControlsSession session{ nullptr };
@@ -283,19 +296,19 @@ static void NowPlayingLoop() {
       } else if (session) {
         for (const MediaRequest &request : requests) {
           switch (request.cmd) {
-          case MediaCmd::PlayPause: session.TryTogglePlayPauseAsync().get(); break;
-          case MediaCmd::Play:      session.TryPlayAsync().get(); break;
-          case MediaCmd::Pause:     session.TryPauseAsync().get(); break;
-          case MediaCmd::Stop:      session.TryStopAsync().get(); break;
-          case MediaCmd::Next:      session.TrySkipNextAsync().get(); break;
-          case MediaCmd::Prev:      session.TrySkipPreviousAsync().get(); break;
+          case MediaCmd::PlayPause: Within(session.TryTogglePlayPauseAsync()); break;
+          case MediaCmd::Play:      Within(session.TryPlayAsync()); break;
+          case MediaCmd::Pause:     Within(session.TryPauseAsync()); break;
+          case MediaCmd::Stop:      Within(session.TryStopAsync()); break;
+          case MediaCmd::Next:      Within(session.TrySkipNextAsync()); break;
+          case MediaCmd::Prev:      Within(session.TrySkipPreviousAsync()); break;
           case MediaCmd::Seek: {
             auto timeline = session.GetTimelineProperties();
             auto start = timeline.StartTime();
             auto end = timeline.EndTime();
             if (end > start) {
               __int64 target = start.count() + (end - start).count() * request.permille / 1000;
-              session.TryChangePlaybackPositionAsync(target).get();
+              Within(session.TryChangePlaybackPositionAsync(target));
             }
             break;
           }
@@ -323,7 +336,8 @@ static void NowPlayingLoop() {
         // Title/artist: every ~2s, and right after a command (track may have changed).
         if (tick % 8 == 0 || !requests.empty()) {
           std::wstring np;
-          auto props = session.TryGetMediaPropertiesAsync().get();
+          auto props = Within(session.TryGetMediaPropertiesAsync());
+          if (!props) throw winrt::hresult_error(E_POINTER);
           std::wstring title(props.Title().c_str());
           std::wstring artist(props.Artist().c_str());
           if (!title.empty() && !artist.empty()) np = artist + L" - " + title;
@@ -370,7 +384,23 @@ static size_t __cdecl NowPlaying(LPCWSTR, UCHAR, LPWSTR*, LPWSTR dest, size_t cc
 /// Opens the master volume control of the default playback device, or nullptr.
 /// The caller releases it. Looked up on every call so a device change is followed.
 /// </summary>
+static IAudioEndpointVolume *sEndpointVolume = nullptr;
+static ULONGLONG sEndpointVolumeTime = 0;
+
 static IAudioEndpointVolume *OpenEndpointVolume() {
+  // The volume slider asks twice a second and on every mouse move of a drag: keep the
+  // control for two seconds instead of going through the device enumerator each time (a
+  // device change is still followed, two seconds late at most). UI thread only.
+  const ULONGLONG now = GetTickCount64();
+  if (sEndpointVolume != nullptr && now - sEndpointVolumeTime < 2000) {
+    sEndpointVolume->AddRef();
+    return sEndpointVolume;
+  }
+  if (sEndpointVolume != nullptr) {
+    sEndpointVolume->Release();
+    sEndpointVolume = nullptr;
+  }
+
   IMMDeviceEnumerator *enumerator = nullptr;
   IMMDevice *device = nullptr;
   IAudioEndpointVolume *volume = nullptr;
@@ -381,6 +411,11 @@ static IAudioEndpointVolume *OpenEndpointVolume() {
       device->Release();
     }
     enumerator->Release();
+  }
+  if (volume != nullptr) {
+    volume->AddRef();
+    sEndpointVolume = volume;
+    sEndpointVolumeTime = now;
   }
   return volume;
 }
@@ -557,7 +592,15 @@ void MediaControl::Unregister() {
   }
 
   sNpRun.store(false);
-  if (sNpThread.joinable()) sNpThread.join();
+  if (sNpThread.joinable()) {
+    // Unloading runs on the UI thread: do not wait for a thread stuck in another program's
+    // media session. Past the limit the module is pinned, so the thread can end by itself.
+    ThreadStop::JoinOrAbandon(sNpThread, 2000, &sNpRun);
+  }
+  if (sEndpointVolume != nullptr) {
+    sEndpointVolume->Release();
+    sEndpointVolume = nullptr;
+  }
 
   UnRegisterDynamicTextFunction(L"MediaPlayer", 0);
   UnRegisterDynamicTextFunction(L"NowPlaying", 0);

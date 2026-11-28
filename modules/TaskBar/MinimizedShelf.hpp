@@ -28,6 +28,7 @@
 
 #include <dwmapi.h>
 #include <memory>
+#include <unordered_map>
 #include <vector>
 
 class MinimizedShelf {
@@ -54,7 +55,7 @@ public:
   void Refresh();
 
   /// <summary>Moves the thumbnails to where their buttons are now.</summary>
-  void Reposition();
+  void Reposition(bool onlyMoved = false);
 
   /// <summary>
   /// Where the window's thumbnail is, or will be if it is being minimized now, in screen
@@ -115,6 +116,9 @@ private:
   std::vector<std::unique_ptr<Thumb>> mThumbs;
   std::vector<std::unique_ptr<Thumb>> mClosing;
   UINT_PTR mTimer;
+  // The button rectangle each thumbnail was last placed for, and timer passes since a full one.
+  std::unordered_map<HWND, RECT> mLastButton;
+  int mQuietPasses = 0;
   int mThumbHeight;
   int mMaxThumbWidth;
   int mGap;

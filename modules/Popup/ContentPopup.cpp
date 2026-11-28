@@ -678,6 +678,15 @@ LRESULT WINAPI ContentPopup::HandleMessage(HWND window, UINT message, WPARAM wPa
                 {
                 case SHCNE_CREATE:
                 case SHCNE_MKDIR:
+                    if (this->keepLoaded)
+                    {
+                        // A kept popup is usually hidden, and its watch covers subfolders:
+                        // reading the item here would run on the UI thread once per shortcut
+                        // an installer writes, and would file a subfolder's item under the
+                        // root. Rebuild on the next show instead (off the UI thread).
+                        this->stale = true;
+                    }
+                    else
                     {
                         ContentResult created;
                         created.entries.emplace_back();

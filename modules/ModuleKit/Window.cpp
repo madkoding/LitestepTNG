@@ -111,8 +111,17 @@ static HWND DesktopInsertAfter(HWND self)
 /// </summary>
 /// <param name="drawable">Pointer to the drawable which should be updated.</param>
 void Window::TextChangeHandler(LPVOID drawable) {
-  ((Window*)drawable)->UpdateText();
+  // Core reports every function of a tick one after another, and several labels usually
+  // share a top-level window: only invalidate here, so the window paints (and presents)
+  // once when the tick is over instead of once per label.
+  ++sDeferredRepaints;
+  ((Window*)drawable)->UpdateText(true);
+  --sDeferredRepaints;
 }
+
+
+// Above zero while Repaint() must only invalidate. Only touched on the UI thread.
+int Window::sDeferredRepaints = 0;
 
 
 /// <summary>
@@ -211,7 +220,12 @@ Window::Window(HWND /* parent */, LPCTSTR windowClass, HINSTANCE instance, Setti
     this->userMsgIDs = new UIDGenerator<UINT>(WM_FIRSTREGISTERED);
 
     // Create the window
-    this->window = MessageHandler::CreateMessageWindowEx(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_COMPOSITED,
+    // No WS_EX_COMPOSITED: it is GDI double buffering, useless for a window Direct2D draws,
+    // and with it a WM_PAINT was never over for Windows (that takes BeginPaint/EndPaint on
+    // the buffered DC). A hidden window with a pending area (the OSD after its first use,
+    // the desktop icons) then got WM_PAINT about 30 times a second for ever, and so did the
+    // windows stacked with it: 5 windows painting 32 times a second each while idle.
+    this->window = MessageHandler::CreateMessageWindowEx(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
         windowClass, settings->GetPrefix(), WS_POPUP, 0, 0, 0, 0, NULL, NULL, instance, this);
     SetWindowPos(this->window, 0, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
     SetWindowLongPtr(this->window, GWLP_USERDATA, MAGIC_DWORD);
@@ -1019,9 +1033,26 @@ LRESULT WINAPI Window::HandleMessage(HWND window, UINT msg, WPARAM wParam, LPARA
 
             UpdateLock lock(this);
 
-            if (GetUpdateRect(window, &updateRect, FALSE) != FALSE)
+            if (GetUpdateRect(window, &updateRect, FALSE) == FALSE)
             {
-                if (ReCreateDeviceResources() == S_OK)
+                // A WM_PAINT with nothing to update (Windows sends them to the windows
+                // under a WS_EX_TRANSPARENT one, among other cases) only ends with
+                // BeginPaint and EndPaint; unanswered, it comes back at once.
+                DefWindowProc(window, msg, wParam, lParam);
+            }
+            else
+            {
+                HRESULT deviceResult = S_OK;
+                if (!IsWindowVisible(this->window))
+                {
+                    // Nothing to show, but the request must be consumed with BeginPaint and
+                    // EndPaint (DefWindowProc does both): ValidateRect does not end it for a
+                    // hidden layered window, and Windows then asked for this paint about 30
+                    // times a second for ever, and for the windows under it too when it is
+                    // WS_EX_TRANSPARENT (the OSD). Showing the window invalidates it again.
+                    DefWindowProc(window, msg, wParam, lParam);
+                }
+                else if ((deviceResult = ReCreateDeviceResources()) == S_OK)
                 {
                     D2D1_RECT_F d2dUpdateRect = D2D1::RectF(
                         (FLOAT)updateRect.left / mScale, (FLOAT)updateRect.top / mScale,
@@ -1036,14 +1067,31 @@ LRESULT WINAPI Window::HandleMessage(HWND window, UINT msg, WPARAM wParam, LPARA
                     mRenderTarget->PopAxisAlignedClip();
 
                     // If EndDraw fails we need to recreate all device-dependent resources
-                    if (mRenderTarget->EndDraw() == D2DERR_RECREATE_TARGET)
+                    HRESULT drawResult = mRenderTarget->EndDraw();
+                    if (drawResult == D2DERR_RECREATE_TARGET)
                     {
+                        ++mPaintFailures;
                         DiscardDeviceResources();
+                        // Not validated: the next WM_PAINT draws with new resources. But a
+                        // target that keeps failing must not turn into a paint loop.
+                        if (mPaintFailures > 2)
+                        {
+                            ValidateRect(this->window, nullptr);
+                        }
                     }
                     else
                     {
+                        mPaintFailures = 0;
                         ValidateRect(this->window, nullptr);
                     }
+                }
+                else
+                {
+                    // No device resources (a lost device, a display being reconfigured).
+                    // Without this the unpainted area asked for WM_PAINT for ever, each one
+                    // trying to create the render target again; the next real invalidation
+                    // tries again.
+                    ValidateRect(this->window, nullptr);
                 }
 
                 UpdateShadow();
@@ -1237,7 +1285,10 @@ void Window::Hide()
     else
     {
         RECT r = { (LONG)drawingArea.left, (LONG)drawingArea.top, (LONG)drawingArea.right, (LONG)drawingArea.bottom };
-        mParent->Repaint(&r);
+        if (mParent != nullptr)
+        {
+            mParent->Repaint(&r);
+        }
     }
 }
 
@@ -1614,7 +1665,12 @@ HRESULT Window::ReCreateDeviceResources()
                         96.0f * mScale,
                         96.0f * mScale
                     ),
-                    D2D1::HwndRenderTargetProperties(this->window, D2D1::SizeU((UINT32)mSize.width, (UINT32)mSize.height)),
+                    // Present at once: with the default option every EndDraw waits for the
+                    // next display refresh, on the thread that also runs the mouse and
+                    // keyboard hooks (measured: that thread spent 26-70 % of the time in
+                    // that wait). DWM composes the desktop, so nothing tears.
+                    D2D1::HwndRenderTargetProperties(this->window, D2D1::SizeU((UINT32)mSize.width, (UINT32)mSize.height),
+                        D2D1_PRESENT_OPTIONS_IMMEDIATELY),
                     &mRenderTarget
                 );
                 if (SUCCEEDED(hr))
@@ -1783,7 +1839,11 @@ void Window::Repaint(LPCRECT region)
                 physical = ToPhysical(region);
             }
             InvalidateRect(this->window, region != nullptr ? &physical : nullptr, TRUE);
-            if (mActiveLocks.empty())
+            if (sDeferredRepaints > 0)
+            {
+                // WM_PAINT arrives when the queue is empty.
+            }
+            else if (mActiveLocks.empty())
             {
                 UpdateWindow(this->window);
             }
@@ -2373,7 +2433,7 @@ void Window::SetText(LPCWSTR text)
 {
     if (mWindowSettings.evaluateText)
     {
-        SAFEDELETE(this->parsedText);
+        SAFERELEASE(this->parsedText);
         this->parsedText = (IParsedText*)nCore::System::ParseText(text);
         this->parsedText->SetChangeHandler(TextChangeHandler, this);
         UpdateText();
@@ -2406,12 +2466,25 @@ void Window::SetTextOffsets(float left, float top, float right, float bottom)
 /// <summary>
 /// Forcibly updates the text.
 /// </summary>
-void Window::UpdateText()
+void Window::UpdateText(bool onlyIfChanged)
 {
     if (mWindowSettings.evaluateText)
     {
         WCHAR buf[4096];
         this->parsedText->Evaluate(buf, 4096);
+        if (onlyIfChanged && this->text != nullptr)
+        {
+            // Most ticks change nothing (a date, a meter that stays at 3 %): no new text
+            // layout and no paint for those.
+            if (mWindowSettings.textUppercase)
+            {
+                CharUpperW(buf);
+            }
+            if (wcscmp(this->text, buf) == 0)
+            {
+                return;
+            }
+        }
         this->text = StringUtils::ReallocOverwrite(const_cast<LPWSTR>(this->text), buf);
     }
     else

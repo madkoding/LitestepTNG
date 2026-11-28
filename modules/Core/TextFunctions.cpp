@@ -46,11 +46,36 @@ static void FreeTimeLocale() {
 }
 
 
+// wcsftime ends the process (the C runtime's invalid-parameter handler) on a conversion it
+// does not know or a '%' at the end. The format comes from the theme, so check it first.
+static bool IsValidTimeFormat(LPCWSTR format) {
+  for (LPCWSTR p = format; *p != L'\0'; ++p) {
+    if (*p != L'%') {
+      continue;
+    }
+    ++p;
+    if (*p == L'#') {
+      ++p;
+    }
+    if (*p == L'\0' || wcschr(L"aAbBcCdDeFgGhHIjmMnprRStTuUVwWxXyYzZ%", *p) == nullptr) {
+      return false;
+    }
+  }
+  return true;
+}
+
+
 static size_t __cdecl Time(LPCWSTR /* name */, UCHAR numArgs, LPWSTR *args, LPWSTR dest, size_t cchDest) {
   std::time_t t = std::time(nullptr);
   std::tm now;
   localtime_s(&now, &t);
   LPCWSTR format = numArgs == 0 ? L"%H:%M" : args[0];
+  if (!IsValidTimeFormat(format)) {
+    if (cchDest > 0) {
+      dest[0] = L'\0';
+    }
+    return 0;
+  }
   if (sTimeLocale != nullptr) {
     return _wcsftime_l(dest, cchDest, format, &now, sTimeLocale);
   }

@@ -102,7 +102,7 @@ bool AppActivation::Activate(LPCWSTR appId) {
   EnumWindows(FindProc, (LPARAM)&search);
   if (search.found != nullptr) {
     if (IsIconic(search.found)) {
-      ShowWindow(search.found, SW_RESTORE);
+      ShowWindowAsync(search.found, SW_RESTORE);
     }
     WindowActivation::ForceForeground(search.found);
     return true;

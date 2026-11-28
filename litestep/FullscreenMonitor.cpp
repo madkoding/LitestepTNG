@@ -269,7 +269,7 @@ void FullscreenMonitor::ThreadProc()
         bool bCheckedForeGround = false;
 
         // Re-Hide modules on all monitors
-        if (m_bReHide.load())
+        if (m_bReHide.exchange(false))
         {
             hiddenMonitors.clear();
             for (FSWindow window : fullscreenWindows)
@@ -297,7 +297,12 @@ void FullscreenMonitor::ThreadProc()
             //
             if (hNewMonitor != iter->hMonitor)
             {
-                hiddenMonitors.erase(iter->hMonitor);
+                // One entry per fullscreen window: erase(key) would drop them all.
+                auto hidden = hiddenMonitors.find(iter->hMonitor);
+                if (hidden != hiddenMonitors.end())
+                {
+                    hiddenMonitors.erase(hidden);
+                }
 
                 // If there are no fullscreen windows left on the monitor, show the modules
                 if (hiddenMonitors.count(iter->hMonitor) == 0)

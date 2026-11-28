@@ -1084,6 +1084,76 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
   to it, `Core.dll` and `Label.dll` must be in litestep's modules and litestep must own no
   `#32770` dialog window. `smoke-test.ps1` counts aliased modules among the ones it expects
   loaded.
+- **Stability and speed audit (2026-11-28):** measured on the running shell, then fixed.
+  - **Idle paint loop (the big one).** Every ModuleKit window was created with
+    `WS_EX_COMPOSITED` (GDI double buffering, from the original nModules). With it a
+    `WM_PAINT` is only over for Windows after `BeginPaint`/`EndPaint`, which a Direct2D window
+    never calls: once a window had a pending area that could not be validated (the hidden OSD
+    after its first use; the desktop icons) it got `WM_PAINT` about 32 times a second for
+    ever, and so did the windows stacked with it. Five windows painted 32 times a second each
+    while idle; the UI thread was out of its message loop 26-70 % of the time, with the
+    low-level mouse and keyboard hooks on it. The style is gone (`Window.cpp`, TaskSwitcher),
+    a `WM_PAINT` for a hidden window or with an empty update area goes to `DefWindowProc`, and
+    a paint whose device resources fail is validated instead of retried for ever. After: 99 %
+    of the samples in the message loop, 2-3 % of a core idle (was 7-9 %, 18 % with the loop
+    unthrottled). Do not bring `WS_EX_COMPOSITED` back.
+  - **How it was found** (reuse it): a sampler that suspends the UI thread, reads RIP and the
+    stack and resumes (no symbols needed: the chain of modules is enough to see "blocked in
+    Present"), then a temporary per-window `WM_PAINT` counter in `Window::HandleMessage`
+    written to a file every 10 s. Process CPU alone hid it: a thread waiting for vsync uses
+    none.
+  - Paint: render targets present immediately (`D2D1_PRESENT_OPTIONS_IMMEDIATELY`; the default
+    waits for the next refresh inside `EndDraw`); a dynamic-text notification only repaints a
+    label whose text changed, and only invalidates (`Window::sDeferredRepaints`), so labels
+    sharing a window paint once per tick.
+  - TaskBar: a redraw with the same icon handle or title does nothing (a terminal animating
+    its title redrew ten times a second); the scan for minimized windows runs once a second,
+    not four times.
+  - HotKey: the keyboard-hook fallback posts `WM_FALLBACKHOTKEY` instead of running the
+    command inside the hook (Windows drops a hook slower than `LowLevelHooksTimeout`).
+  - litestep: `LM_RECYCLE` only sets a flag and closes any menu; `Run()` recycles between
+    messages (it used to unload the DLL whose modal loop was on the stack). A module whose
+    init fails is pinned, not unmapped. `FullscreenMonitor`: `m_bReHide` is consumed (it
+    re-hid the modules every 100 ms after the first recycle) and one fullscreen window leaving
+    no longer forgets the others on that monitor. `litestep.log` rotates at 1 MB
+    (`litestep.old.log`).
+  - Lifetimes: `Window::SetText` releases the parsed text (it deleted it, leaving Core a
+    dangling user); Core's loader threads hold a reference to Core.dll and
+    `FileSystemLoaderShutdown` runs at unload; TaskSwitcher's `WM_GETICON` callback checks the
+    thumbnail still exists; StartMenu released an `IExtractIconW` twice;
+    `Utilities/ThreadStop.h` `JoinOrAbandon` bounds the joins of the media, notification and
+    brightness threads, and the WinRT calls of the media thread wait three seconds at most.
+  - Other programs: activating or raising their windows is asynchronous
+    (`SWP_ASYNCWINDOWPOS`, `ShowWindowAsync`), `ForceForeground` does not attach to a hung
+    window, and Icon listens to the clipboard (`AddClipboardFormatListener`) instead of being
+    a link in the viewer chain. `[Time('...')]` checks its format first (`wcsftime` ends the
+    process on an unknown conversion).
+  - Second pass, same day: a program is started on a thread of its own (`LSExecuteExW`;
+    `ShellExecuteEx` blocked the UI thread from tens of ms to seconds, and the caller now
+    always gets "started"); a task button's system menu is shown by the module's window from
+    handles only (`TaskButton::ShowMenuFor`: the button or the whole taskbar can be deleted
+    while the menu's loop runs); AppBar notifications go through `SendMessageTimeout` from a
+    list of values, not of `AppBar` pointers; `WM_COPYDATA` blocks for tray icons and bangs
+    are checked for size and the bang strings terminated in a copy; the 120 ms thumbnail
+    timer only re-places a thumbnail whose button moved (everything once a second); a state
+    only builds a path geometry when a corner is rounded.
+  - Checked: window snapshot equal, smoke test, unit tests, screenshots. Provoked on the
+    running shell without the mouse: `!nLabelSetText` over a `[Time]` text with an invalid
+    format (survived; whether the label took the text was not looked at), `!Execute
+    [charmap.exe]` (started), `WM_RBUTTONUP` posted to `MTasks` (a `#32768` menu appeared,
+    `WM_CANCELMODE` closed it), `!Recycle` alone and with that menu open (same process, menu
+    closed, windows equal). Threads and handles do not grow from one recycle to the next
+    (113-122 threads, about 1900 handles; 88 and 1450 on a fresh start).
+  - Not provoked: the keyboard-hook hotkeys (the hook ignores injected keys, so they need a
+    real key press: Win+Shift+1..4, Win+Ctrl+arrows), the late icon reply after Alt+Tab, the
+    bounded joins, anything that needs a program that is not responding.
+  - Not done, on purpose: **one D3D device per top-level window** (about 80 driver threads,
+    measured idle: 10 s of CPU in 48 min). Sharing a device means replacing
+    `ID2D1HwndRenderTarget` with a device context on a swap chain; per-pixel transparency
+    then needs DirectComposition, and every brush and bitmap is tied to its target today.
+    That is a redesign of the renderer to do on its own, with the theme checked by eye.
+    **Caching text and icon shadows**: with the paint loop gone they are built once per real
+    repaint (the whole icon group, shadows included, paints in about 5 ms).
 - **StartMenu `.icon=` parsing:** `StartMenu/ModuleEntry.cpp` now parses a leading
   `.icon="file,idx"` token on menu entries (previously only nPopup did), passing the icon to
   Command/Folder items.

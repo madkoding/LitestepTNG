@@ -125,6 +125,7 @@ private:
 
     // Function blocks
     UINT m_BlockRecycle; // = 0
+    bool m_bPendingRecycle; // = false; a recycle waiting for the main loop
 
     //
     // Manager Related

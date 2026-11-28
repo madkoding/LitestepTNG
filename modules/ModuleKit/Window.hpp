@@ -315,7 +315,7 @@ public:
     void SizeToText(int maxWidth, int maxHeight, int minWidth = 0, int minHeight = 0);
 
     // Forcibly updates the text.
-    void UpdateText();
+    void UpdateText(bool onlyIfChanged = false);
 
 
     // IUnknown
@@ -355,6 +355,7 @@ protected:
 private:
     // Called by IParsedText objects when we should update the text.
     static void TextChangeHandler(LPVOID drawable);
+    static int sDeferredRepaints;
 
     // Sends a message to every child window, all the way down the tree.
     void SendToAll(HWND, UINT, WPARAM, LPARAM, LPVOID);
@@ -377,6 +378,9 @@ private:
 protected:
     //
     bool mNeedsUpdate;
+
+    // Paints in a row whose EndDraw asked for a new render target.
+    int mPaintFailures = 0;
 
     // Settings.
     Settings* mSettings;

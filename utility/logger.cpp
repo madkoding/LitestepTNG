@@ -40,6 +40,17 @@ namespace
             std::wstring filePath = root;
             filePath += L"\\litestep.log";
 
+            // The log is appended to on every start and recycle: keep one old generation
+            // instead of letting it grow for ever.
+            WIN32_FILE_ATTRIBUTE_DATA info = { 0 };
+            if (GetFileAttributesExW(filePath.c_str(), GetFileExInfoStandard, &info) &&
+                (info.nFileSizeHigh != 0 || info.nFileSizeLow > 1024 * 1024))
+            {
+                std::wstring oldPath = root;
+                oldPath += L"\\litestep.old.log";
+                MoveFileExW(filePath.c_str(), oldPath.c_str(), MOVEFILE_REPLACE_EXISTING);
+            }
+
             m_handle = CreateFileW(filePath.c_str(), GENERIC_WRITE, FILE_SHARE_READ,
                 nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 

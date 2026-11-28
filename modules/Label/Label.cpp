@@ -235,7 +235,13 @@ bool Label::HandleSliderMessage(UINT message, WPARAM wParam, LPARAM lParam) {
       return false;
     }
     if (mSliderDragging) {
-      return true;
+      // A drag whose release never arrived (the capture went to another window): without
+      // this the handle stopped following for good and hovering changed the volume.
+      if ((GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON) & 0x8000) != 0) {
+        return true;
+      }
+      mSliderDragging = false;
+      mWindow->ReleaseMouseCapture();
     }
     if (mSliderHold > 0) {
       --mSliderHold;
@@ -249,6 +255,11 @@ bool Label::HandleSliderMessage(UINT message, WPARAM wParam, LPARAM lParam) {
     mWindow->SetMouseCapture();
     // fall through: a click already sets the value
   case WM_MOUSEMOVE:
+    if (mSliderDragging && message == WM_MOUSEMOVE && (wParam & MK_LBUTTON) == 0) {
+      mSliderDragging = false;
+      mWindow->ReleaseMouseCapture();
+      return false;
+    }
     if (mSliderDragging) {
       int permille = SliderPermilleFromX(GET_X_LPARAM(lParam));
       PlaceSliderHandle(permille);

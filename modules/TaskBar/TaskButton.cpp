@@ -15,6 +15,7 @@
 #include <cmath>
 
 extern BOOL gActiveWindowTracking;
+extern LSModule gLSModule;
 
 
 /// <summary>
@@ -211,6 +212,33 @@ void TaskButton::Show() {
 /// Shows the context menu for this task button.
 /// </summary>
 void TaskButton::ShowMenu() {
+  // The menu runs its own message loop, and during it this button (its window closes, it
+  // moves to another monitor) or the whole taskbar (a display change, a refresh) can be
+  // deleted: the menu must not run inside one of the button's handlers. The module's window
+  // shows it, from handles only.
+  PostMessage(gLSModule.GetMessageWindow(), TaskMenuMessage(), (WPARAM)mWatchedWindow,
+    (LPARAM)mWindow->GetWindowHandle());
+}
+
+
+UINT TaskButton::TaskMenuMessage() {
+  static const UINT message = RegisterWindowMessageW(L"LiteStepTNG.TaskButtonMenu");
+  return message;
+}
+
+
+/// <summary>
+/// Shows the system menu of a task window. Uses no TaskButton: see ShowMenu.
+/// </summary>
+void TaskButton::ShowMenuFor(HWND mWatchedWindow, HWND owner) {
+  if (!IsWindow(mWatchedWindow)) {
+    return;
+  }
+  HMENU mMenu = GetSystemMenu(mWatchedWindow, FALSE);
+  if (!IsMenu(mMenu)) {
+    return;
+  }
+
   WINDOWPLACEMENT wp;
 
   ZeroMemory(&wp, sizeof(WINDOWPLACEMENT));
@@ -231,8 +259,9 @@ void TaskButton::ShowMenu() {
   POINT pt;
   GetCursorPos(&pt);
 
-  int command = TrackPopupMenu(mMenu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, mWindow->GetWindowHandle(), NULL);
-  if (command != 0) {
+  int command = TrackPopupMenu(mMenu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0,
+    IsWindow(owner) ? owner : gLSModule.GetMessageWindow(), NULL);
+  if (command != 0 && IsWindow(mWatchedWindow)) {
     PostMessage(mWatchedWindow, WM_SYSCOMMAND, (WPARAM)command, MAKELPARAM(pt.x, pt.y));
   }
 }
@@ -282,7 +311,10 @@ LRESULT WINAPI TaskButton::HandleMessage(HWND window, UINT message, WPARAM wPara
   case WM_LBUTTONUP:
     {
       if (IsIconic(mWatchedWindow)) {
-        BringWindowToTop(mWatchedWindow);
+        // Asynchronous: a synchronous call waits for the window's thread, and a program
+        // that is not responding would freeze the shell (and the mouse) with it.
+        SetWindowPos(mWatchedWindow, HWND_TOP, 0, 0, 0, 0,
+          SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
         PostMessage(mWatchedWindow, WM_SYSCOMMAND, SC_RESTORE, 0);
         SetForegroundWindow(mWatchedWindow);
         if (gActiveWindowTracking != FALSE) {
@@ -303,7 +335,7 @@ LRESULT WINAPI TaskButton::HandleMessage(HWND window, UINT message, WPARAM wPara
 
   case WM_RBUTTONUP:
     {
-      SetWindowPos(mWatchedWindow, HWND_TOP, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
+      SetWindowPos(mWatchedWindow, HWND_TOP, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_ASYNCWINDOWPOS);
       ShowMenu();
     }
     return 0;
