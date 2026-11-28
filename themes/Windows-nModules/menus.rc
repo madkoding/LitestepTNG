@@ -65,3 +65,6 @@ PopupNoBevel
 *Popup "$TxtContext$" !PopupContext
 *Popup !Separator
 *Popup "$TxtRecycleLiteStep$" !Recycle
+*Popup "$TxtScale$" Folder
+include "$LiteStepDir$config\menus\scale.rc"
+*Popup ~Folder

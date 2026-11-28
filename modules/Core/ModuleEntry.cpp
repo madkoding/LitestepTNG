@@ -8,6 +8,7 @@
 #include "CoreMessages.h"
 #include "ParsedText.hpp"
 #include "MediaControl.h"
+#include "ScaleSetting.h"
 #include "TextFunctions.h"
 #include "Version.h"
 
@@ -292,6 +293,7 @@ EXPORT_CDECL(int) initModuleW(HWND parent, HINSTANCE instance, LPCWSTR path) {
 
   TextFunctions::_Register();
   MediaControl::Register();
+  ScaleSetting::Register();
   timeTimer = SetTimer(ghWndMsgHandler, 1, 1000, nullptr);
 
   sHideExplorerTaskbar = GetRCBoolDefW(L"HideExplorerTaskbar", TRUE) != FALSE;
@@ -334,6 +336,7 @@ EXPORT_CDECL(void) quitModule(HINSTANCE instance) {
     DestroyWindow(ghWndMsgHandler);
   }
 
+  ScaleSetting::Unregister();
   MediaControl::Unregister();
   TextFunctions::_Unregister();
 

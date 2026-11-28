@@ -32,6 +32,9 @@ include "$LiteStepDir$config\menus\media.rc"
 *Popup "$TxtLiteStepFolder$" !Execute [explorer.exe "$LiteStepDir$"]
 *Popup "$TxtEditTheme$" !Execute [explorer.exe "$LiteStepDir$themes\$ThemeName$"]
 *Popup "$TxtThemes$" !PopupThemes
+*Popup "$TxtScale$" Folder
+include "$LiteStepDir$config\menus\scale.rc"
+*Popup ~Folder
 *Popup ~Folder
 *Popup !Separator
 *Popup "$TxtLock$" !Execute [rundll32.exe user32.dll,LockWorkStation]

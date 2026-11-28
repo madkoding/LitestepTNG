@@ -48,6 +48,7 @@
     <ClCompile Include="TextFunctions.cpp" />
     <ClCompile Include="GpuMeter.cpp" />
     <ClCompile Include="MediaControl.cpp" />
+    <ClCompile Include="ScaleSetting.cpp" />
     <ClCompile Include="ModuleEntry.cpp" />
     <ClCompile Include="Scripting.cpp">
       <Filter>Scripting</Filter>

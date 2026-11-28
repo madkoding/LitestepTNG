@@ -1,0 +1,14 @@
+; ==============================================================================
+;  config\menus\scale.rc  -  shared by the themes; no look here.
+;  The UI scale of LiteStep (Core's !LSScale writes HKCU\Software\LiteStepTNG\Scale and
+;  recycles). Automatic follows Windows' scale of each monitor; a percentage replaces it on
+;  every monitor. An "LSScale" line in personal.rc overrides this menu.
+;  Owned by the repo: deploy and the installer overwrite it.
+; ==============================================================================
+*Popup !Info "$TxtScaleCurrent$: [Scale]"
+*Popup "$TxtScaleAuto$" !LSScale auto
+*Popup "100 %" !LSScale 100
+*Popup "125 %" !LSScale 125
+*Popup "150 %" !LSScale 150
+*Popup "175 %" !LSScale 175
+*Popup "200 %" !LSScale 200
