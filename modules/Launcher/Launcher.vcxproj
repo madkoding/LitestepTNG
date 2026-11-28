@@ -114,12 +114,16 @@
       <PreprocessorDefinitions>_ENFORCE_MATCHING_ALLOCATORS=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
     </ClCompile>
   </ItemDefinitionGroup>  <ItemGroup>
+    <ClCompile Include="AppIndex.cpp" />
     <ClCompile Include="ModuleEntry.cpp" />
+    <ClCompile Include="ResultRow.cpp" />
     <ClCompile Include="LauncherLogic.cpp" />
     <ClCompile Include="LauncherWindow.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="AppIndex.hpp" />
     <ClInclude Include="Messages.h" />
+    <ClInclude Include="ResultRow.hpp" />
     <ClInclude Include="LauncherLogic.h" />
     <ClInclude Include="LauncherWindow.hpp" />
     <ClInclude Include="Version.h" />

@@ -3,10 +3,14 @@
   <ItemGroup>
     <ClCompile Include="LauncherLogic.cpp" />
     <ClCompile Include="LauncherWindow.cpp" />
+    <ClCompile Include="AppIndex.cpp" />
     <ClCompile Include="ModuleEntry.cpp" />
+    <ClCompile Include="ResultRow.cpp" />
     <ClInclude Include="LauncherLogic.h" />
     <ClInclude Include="LauncherWindow.hpp" />
+    <ClInclude Include="AppIndex.hpp" />
     <ClInclude Include="Messages.h" />
+    <ClInclude Include="ResultRow.hpp" />
     <ClInclude Include="Version.h" />
     <ResourceCompile Include="Launcher.rc" />
   </ItemGroup>

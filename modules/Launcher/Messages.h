@@ -20,3 +20,6 @@
 
 // The worker extracted an icon. wParam: the HICON (the receiver owns it), lParam: request id.
 #define WM_LAUNCHER_ICON (WM_APP + 0x3C04)
+
+// Start the program of a result row (a click on it). wParam: the row.
+#define WM_LAUNCHER_START (WM_APP + 0x3C05)

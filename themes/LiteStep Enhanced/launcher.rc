@@ -46,3 +46,57 @@ LauncherCaretY 5
 LauncherCaretWidth 1
 LauncherCaretHeight 8
 LauncherCaretColor #FF40084A
+
+; Los resultados: filas del popup bajo la cabecera, hasta LauncherMaxResults.
+LauncherMaxResults 8
+; Donde empieza la primera fila, el alto de cada una y lo que queda bajo la ultima (el pie).
+LauncherItemsTop 18
+LauncherItemHeight 18
+LauncherPaddingBottom 18
+LauncherItemX 0
+LauncherItemWidth 100%
+LauncherItemBrushType Image
+LauncherItemImage "$MMImg$popupnorm.png"
+LauncherItemImageScalingMode Edges
+LauncherItemImageEdgesLeft 38
+LauncherItemImageEdgesTop 0
+LauncherItemImageEdgesRight 6
+LauncherItemImageEdgesBottom 0
+LauncherItemFont $MMFont$
+LauncherItemFontSize $MMFontSize$
+LauncherItemFontColor #FF000000
+LauncherItemTextOffsetLeft 38
+LauncherItemTextOffsetRight 6
+LauncherItemTextVerticalAlign Middle
+LauncherItemIconSize 16
+LauncherItemIconX 9
+LauncherItemIconY 1
+; La fila elegida (flechas o raton): la que abre Enter.
+LauncherItemSelectedBrushType Image
+LauncherItemSelectedImage "$MMImg$popupselect.png"
+LauncherItemSelectedImageScalingMode Edges
+LauncherItemSelectedImageEdgesLeft 38
+LauncherItemSelectedImageEdgesTop 0
+LauncherItemSelectedImageEdgesRight 6
+LauncherItemSelectedImageEdgesBottom 0
+LauncherItemSelectedFontColor $MMInk$
+
+; Cuando nada coincide: una fila lisa con LauncherEmptyText.
+LauncherEmptyX 0
+LauncherEmptyY 18
+LauncherEmptyWidth 100%
+LauncherEmptyHeight 18
+LauncherEmptyBrushType Image
+LauncherEmptyImage "$MMImg$popupnorm.png"
+LauncherEmptyImageScalingMode Edges
+LauncherEmptyImageEdgesLeft 38
+LauncherEmptyImageEdgesTop 0
+LauncherEmptyImageEdgesRight 6
+LauncherEmptyImageEdgesBottom 0
+LauncherEmptyFont $MMFont$
+LauncherEmptyFontSize $MMFontSize$
+LauncherEmptyFontColor #FF606060
+LauncherEmptyTextAlign Center
+LauncherEmptyTextVerticalAlign Middle
+LauncherEmptyTextOffsetLeft 38
+LauncherEmptyTextOffsetRight 6

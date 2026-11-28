@@ -13,6 +13,7 @@
 #include "../ModuleKit/Scale.hpp"
 #include "../Utilities/WindowActivation.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include <dwmapi.h>
@@ -96,7 +97,9 @@ LauncherWindow::LauncherWindow()
     , mOpenWhenHidden(false)
     , mPreviousForeground(nullptr)
     , mCaretTimer(0)
-    , mCaretShown(false) {
+    , mCaretShown(false)
+    , mSelected(-1)
+    , mNextIconRequest(1) {
   mStateRender.Load(sInitData, mSettings);
   mWindowSettings.Load(mSettings, &sBoxDefaults);
   mTop = mSettings->GetFloat(L"Top", 25.0f);
@@ -104,6 +107,13 @@ LauncherWindow::LauncherWindow()
   WCHAR buffer[MAX_LINE_LENGTH];
   mSettings->GetString(L"PlaceholderText", buffer, _countof(buffer), L"Search");
   mPlaceholderText = buffer;
+  mSettings->GetString(L"EmptyText", buffer, _countof(buffer), L"No results");
+  mEmptyText = buffer;
+  mMaxResults = std::max(1, std::min(32, mSettings->GetInt(L"MaxResults", 8)));
+  mRescanSeconds = mSettings->GetInt(L"RescanSeconds", 60);
+  mItemsTop = mSettings->GetFloat(L"ItemsTop", 28.0f);
+  mItemHeight = mSettings->GetFloat(L"ItemHeight", 20.0f);
+  mPaddingBottom = mSettings->GetFloat(L"PaddingBottom", 4.0f);
 
   mWindow->Initialize(mWindowSettings, &mStateRender);
 
@@ -113,12 +123,34 @@ LauncherWindow::LauncherWindow()
 
   mInput.reset(new Part(this, L"Input"));
   mCaret.reset(new Part(this, L"Caret"));
+  mEmpty.reset(new Part(this, L"Empty"));
+  mEmpty->GetWindow()->SetText(mEmptyText.c_str());
+  mEmpty->GetWindow()->Hide();
+  for (int i = 0; i < mMaxResults; ++i) {
+    mRows.emplace_back(new ResultRow(this, i));
+    mRows.back()->MoveTo(mItemsTop + i * mItemHeight);
+  }
   SetQuery(L"");
+
+  // Also after a refresh: the list belongs to the window.
+  AppIndex::RequestScan();
 }
 
 
 LauncherWindow::~LauncherWindow() {
   StopCaretTimer();
+  AppIndex::RequestIcons({}, 16);
+  DestroyIcons();
+}
+
+
+void LauncherWindow::DestroyIcons() {
+  for (auto &icon : mIcons) {
+    DestroyIcon(icon.second);
+  }
+  mIcons.clear();
+  mIconOrder.clear();
+  mIconRequests.clear();
 }
 
 
@@ -140,8 +172,8 @@ void LauncherWindow::Place() {
   GetMonitorInfoW(MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY), &primary);
   const float width = mWindowSettings.width.Evaluate(
     float(primary.rcMonitor.right - primary.rcMonitor.left), scale);
-  const float height = mWindowSettings.height.Evaluate(
-    float(primary.rcMonitor.bottom - primary.rcMonitor.top), scale);
+  // As high as the text field and the rows it shows (QueryChanged keeps it so).
+  const float height = floorf((mItemsTop + float(mResults.size()) * mItemHeight + mPaddingBottom) * scale);
 
   const RECT &area = info.rcWork;
   const float x = floorf(area.left + (area.right - area.left - width) / 2.0f);
@@ -176,10 +208,14 @@ void LauncherWindow::Open() {
   if (mPreviousForeground == window) {
     mPreviousForeground = nullptr;
   }
+  // Programs installed or removed since the list was read.
+  if (AppIndex::AgeSeconds() > DWORD(std::max(0, mRescanSeconds))) {
+    AppIndex::RequestScan();
+  }
   {
     Window::UpdateLock lock(mWindow);
-    Place();
     SetQuery(L"");
+    Place();
   }
   mWindow->Show();
   WindowActivation::ForceForeground(window);
@@ -200,6 +236,9 @@ void LauncherWindow::Close(bool restoreForeground) {
   }
   mOpen = false;
   StopCaretTimer();
+  // Nothing to extract for a box nobody sees.
+  mIconRequests.clear();
+  AppIndex::RequestIcons({}, 16);
 
   mLeaving = true;
   mWindow->HideAnimated([] () {
@@ -258,6 +297,160 @@ void LauncherWindow::SetQuery(const std::wstring &query) {
   const D2D1_RECT_F caretRect = caret->GetDrawingRect();
   caret->Move((field.left - box.left) + float(size.cx), caretRect.top - box.top);
   ShowCaret(true);
+
+  QueryChanged();
+}
+
+
+/// <summary>
+/// Runs the search and shows what it found: the rows, the selection, the box's height.
+/// </summary>
+void LauncherWindow::QueryChanged() {
+  mResults = LauncherLogic::Search(mCandidates, mQuery, size_t(mMaxResults));
+  const bool nothingFound = mResults.empty() && !LauncherLogic::Normalize(mQuery).empty() &&
+    !mCandidates.empty();
+
+  Window::UpdateLock lock(mWindow);
+  for (size_t row = 0; row < mRows.size(); ++row) {
+    if (row < mResults.size()) {
+      const AppEntry &entry = mEntries[mResults[row]];
+      mRows[row]->SetName(entry.name.c_str());
+      auto icon = mIcons.find(entry.target);
+      if (icon != mIcons.end()) {
+        mRows[row]->SetIcon(icon->second);
+        mIconOrder.remove(entry.target);
+        mIconOrder.push_front(entry.target);
+      }
+    } else {
+      mRows[row]->SetName(nullptr);
+    }
+    mRows[row]->SetSelected(false);
+  }
+  mSelected = mResults.empty() ? -1 : 0;
+  if (mSelected == 0) {
+    mRows[0]->SetSelected(true);
+  }
+
+  if (nothingFound) {
+    mEmpty->GetWindow()->Show();
+  } else {
+    mEmpty->GetWindow()->Hide();
+  }
+
+  // The box is as high as what it shows. Its size is in screen pixels.
+  const float rows = nothingFound ? 1.0f : float(mResults.size());
+  const float height = floorf((mItemsTop + rows * mItemHeight + mPaddingBottom) * mWindow->GetScale());
+  if (height != mWindow->GetSize().height) {
+    mWindow->Resize(mWindow->GetSize().width, height);
+  }
+  mWindow->Repaint();
+
+  RequestIcons();
+}
+
+
+/// <summary>
+/// Asks the worker for the icons of the rows that have none yet.
+/// </summary>
+void LauncherWindow::RequestIcons() {
+  std::vector<std::pair<LPARAM, std::wstring>> wanted;
+  mIconRequests.clear();
+  for (size_t index : mResults) {
+    const std::wstring &target = mEntries[index].target;
+    if (mIcons.find(target) == mIcons.end()) {
+      const LPARAM id = mNextIconRequest++;
+      mIconRequests[id] = target;
+      wanted.emplace_back(id, target);
+    }
+  }
+  // Always sent: an empty list drops the requests for rows that are no longer shown.
+  AppIndex::RequestIcons(wanted, int(16.0f * mWindow->GetScale() + 0.5f));
+}
+
+
+void LauncherWindow::OnIcon(HICON icon, LPARAM requestId) {
+  auto request = mIconRequests.find(requestId);
+  if (request == mIconRequests.end() || mIcons.find(request->second) != mIcons.end()) {
+    // For rows that are gone, or asked for twice.
+    DestroyIcon(icon);
+    return;
+  }
+  const std::wstring target = request->second;
+  mIconRequests.erase(request);
+
+  mIcons[target] = icon;
+  mIconOrder.push_front(target);
+  while (mIconOrder.size() > 64) {
+    auto oldest = mIcons.find(mIconOrder.back());
+    if (oldest != mIcons.end()) {
+      DestroyIcon(oldest->second);
+      mIcons.erase(oldest);
+    }
+    mIconOrder.pop_back();
+  }
+
+  for (size_t row = 0; row < mResults.size() && row < mRows.size(); ++row) {
+    if (mEntries[mResults[row]].target == target) {
+      mRows[row]->SetIcon(icon);
+    }
+  }
+}
+
+
+void LauncherWindow::OnIndex(LPARAM generation) {
+  std::vector<AppEntry> entries;
+  if (!AppIndex::TakeResult(generation, entries)) {
+    return;
+  }
+  mEntries = std::move(entries);
+  mCandidates.clear();
+  mCandidates.reserve(mEntries.size());
+  for (const AppEntry &entry : mEntries) {
+    mCandidates.push_back({ entry.name, entry.launches });
+  }
+  // The rows point into the old list.
+  mResults.clear();
+  mIconRequests.clear();
+  if (mOpen) {
+    QueryChanged();
+  }
+}
+
+
+void LauncherWindow::SelectRow(int row) {
+  if (row == mSelected || row < 0 || size_t(row) >= mResults.size()) {
+    return;
+  }
+  Window::UpdateLock lock(mWindow);
+  if (mSelected >= 0 && size_t(mSelected) < mRows.size()) {
+    mRows[mSelected]->SetSelected(false);
+  }
+  mSelected = row;
+  mRows[mSelected]->SetSelected(true);
+}
+
+
+void LauncherWindow::StartRowLater(int row) {
+  PostMessageW(gLSModule.GetMessageWindow(), WM_LAUNCHER_START, WPARAM(row), 0);
+}
+
+
+/// <summary>
+/// Starts the program of a row and closes the box.
+/// </summary>
+void LauncherWindow::StartRow(int row) {
+  if (!mOpen || row < 0 || size_t(row) >= mResults.size()) {
+    return;
+  }
+  AppEntry &entry = mEntries[mResults[row]];
+  AppIndex::CountLaunch(entry);
+  mCandidates[mResults[row]].launches = entry.launches;
+  const std::wstring target = entry.target;
+
+  // The program takes the foreground: nothing to give back.
+  Close(false);
+  // On a thread of its own (LSExecuteEx): a slow start does not hold the shell.
+  LiteStep::LSExecuteEx(nullptr, nullptr, target.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 
@@ -346,8 +539,29 @@ LRESULT WINAPI LauncherWindow::HandleMessage(HWND window, UINT message, WPARAM w
     return 0;
 
   case WM_KEYDOWN:
-    if (mOpen && wParam == VK_ESCAPE) {
+    if (!mOpen) {
+      return 0;
+    }
+    switch (wParam) {
+    case VK_ESCAPE:
       Close(true);
+      break;
+
+    case VK_DOWN:
+      if (!mResults.empty()) {
+        SelectRow((mSelected + 1) % int(mResults.size()));
+      }
+      break;
+
+    case VK_UP:
+      if (!mResults.empty()) {
+        SelectRow((mSelected + int(mResults.size()) - 1) % int(mResults.size()));
+      }
+      break;
+
+    case VK_RETURN:
+      StartRow(mSelected);
+      break;
     }
     return 0;
 

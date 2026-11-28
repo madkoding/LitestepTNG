@@ -8,13 +8,26 @@
 // RC settings (the box is skinned through Launcher*, its parts through LauncherInput*,
 // LauncherCaret*):
 //   LauncherTop              percent of the work area's height above the box (25)
+//   LauncherMaxResults       rows shown at most (8)
+//   LauncherItemsTop         where the first row starts, in the box (28)
+//   LauncherItemHeight       the height of a row (20)
+//   LauncherPaddingBottom    what is left of the box under the last row (4)
+//   LauncherRescanSeconds    the list of programs is read again when the box opens and the
+//                            list is older than this (60)
 //   LauncherPlaceholderText  shown in the empty text field (config\texts.rc: $TxtLauncherSearch$)
+//   LauncherEmptyText        the row shown when nothing matches ($TxtLauncherNoResults$)
+// The rows are LauncherItem* (state Selected; IconX, IconY, IconSize), the "nothing matches"
+// row is LauncherEmpty*.
 //
-// Bangs: !LauncherToggle, !LauncherShow, !LauncherHide
+// What it finds: the shell's Applications folder (classic and Store programs) and the
+// shortcuts in the run folder's favorites\ and games\.
+//
+// Bangs: !LauncherToggle, !LauncherShow, !LauncherHide, !LauncherRescan
 //-------------------------------------------------------------------------------------------------
 #include "../ModuleKit/LiteStep.h"
 #include "../ModuleKit/LSModule.hpp"
 
+#include "AppIndex.hpp"
 #include "LauncherWindow.hpp"
 #include "Messages.h"
 #include "Version.h"
@@ -44,6 +57,11 @@ static void ShowBang(HWND, LPCWSTR) {
 }
 
 
+static void RescanBang(HWND, LPCWSTR) {
+  AppIndex::RequestScan();
+}
+
+
 static void HideBang(HWND, LPCWSTR) {
   if (sLauncher) {
     sLauncher->Close(true);
@@ -63,8 +81,11 @@ EXPORT_CDECL(int) initModuleW(HWND parent, HINSTANCE instance, LPCWSTR /* path *
     return 1;
   }
 
+  // Before the window: it asks for the list of programs.
+  AppIndex::Start(gLSModule.GetMessageWindow());
   sLauncher.reset(new LauncherWindow());
 
+  LiteStep::AddBangCommand(L"!LauncherRescan", RescanBang);
   LiteStep::AddBangCommand(L"!LauncherToggle", ToggleBang);
   LiteStep::AddBangCommand(L"!LauncherShow", ShowBang);
   LiteStep::AddBangCommand(L"!LauncherHide", HideBang);
@@ -100,6 +121,26 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
     }
     return 0;
 
+  case WM_LAUNCHER_INDEX:
+    if (sLauncher) {
+      sLauncher->OnIndex(lParam);
+    }
+    return 0;
+
+  case WM_LAUNCHER_ICON:
+    if (sLauncher) {
+      sLauncher->OnIcon(HICON(wParam), lParam);
+    } else {
+      DestroyIcon(HICON(wParam));
+    }
+    return 0;
+
+  case WM_LAUNCHER_START:
+    if (sLauncher) {
+      sLauncher->StartRow(int(wParam));
+    }
+    return 0;
+
   case LM_REFRESH:
     // The skin or the language may have changed.
     sLauncher.reset(new LauncherWindow());
@@ -116,6 +157,13 @@ EXPORT_CDECL(void) quitModule(HINSTANCE /* instance */) {
   LiteStep::RemoveBangCommand(L"!LauncherToggle");
   LiteStep::RemoveBangCommand(L"!LauncherShow");
   LiteStep::RemoveBangCommand(L"!LauncherHide");
+  LiteStep::RemoveBangCommand(L"!LauncherRescan");
+  AppIndex::Stop();
   sLauncher.reset();
+  // Icons the worker posted and nobody will receive.
+  MSG message;
+  while (PeekMessageW(&message, gLSModule.GetMessageWindow(), WM_LAUNCHER_ICON, WM_LAUNCHER_ICON, PM_REMOVE)) {
+    DestroyIcon(HICON(message.wParam));
+  }
   gLSModule.DeInitalize();
 }

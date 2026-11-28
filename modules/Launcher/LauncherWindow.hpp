@@ -2,7 +2,8 @@
 // /Launcher/LauncherWindow.hpp
 // The nModules Project
 //
-// The launcher's box: a text field where the name of a program is typed.
+// The launcher's box: a text field where the name of a program is typed, and under it the
+// programs that match.
 //-------------------------------------------------------------------------------------------------
 #pragma once
 
@@ -10,8 +11,15 @@
 #include "../ModuleKit/StateRender.hpp"
 #include "../ModuleKit/Window.hpp"
 
+#include "AppIndex.hpp"
+#include "LauncherLogic.h"
+#include "ResultRow.hpp"
+
+#include <list>
+#include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 class LauncherWindow : public Drawable {
 public:
@@ -22,8 +30,8 @@ public:
   };
 
   /// <summary>
-  /// A piece of the box that only draws: the text field (LauncherInput) and the caret
-  /// (LauncherCaret). The mouse goes through it.
+  /// A piece of the box that only draws: the text field (LauncherInput), the caret
+  /// (LauncherCaret) and the "no results" row (LauncherEmpty). The mouse goes through it.
   /// </summary>
   class Part : public Drawable {
   public:
@@ -52,11 +60,23 @@ public:
 
   const std::wstring &Query() const { return mQuery; }
 
+  // The worker finished a list of programs (WM_LAUNCHER_INDEX) or an icon (WM_LAUNCHER_ICON).
+  void OnIndex(LPARAM generation);
+  void OnIcon(HICON icon, LPARAM requestId);
+
+  // From the rows: the mouse is over one, or one was clicked.
+  void SelectRow(int row);
+  void StartRowLater(int row);
+  void StartRow(int row);
+
 private:
   LRESULT WINAPI HandleMessage(HWND, UINT, WPARAM, LPARAM, LPVOID) override;
 
   void Place();
   void SetQuery(const std::wstring &query);
+  void QueryChanged();
+  void RequestIcons();
+  void DestroyIcons();
   void OnChar(wchar_t character);
   void Paste();
   void ShowCaret(bool show);
@@ -65,7 +85,28 @@ private:
 private:
   StateRender<States> mStateRender;
   WindowSettings mWindowSettings;
-  std::unique_ptr<Part> mInput, mCaret;
+  std::unique_ptr<Part> mInput, mCaret, mEmpty;
+  std::vector<std::unique_ptr<ResultRow>> mRows;
+
+  // The programs, and the same list as the search wants it.
+  std::vector<AppEntry> mEntries;
+  std::vector<LauncherLogic::Candidate> mCandidates;
+  // What the rows show: indexes into mEntries. mSelected is a row, or -1.
+  std::vector<size_t> mResults;
+  int mSelected;
+
+  // Icons by target, the most recently shown first in mIconOrder; and the requests the
+  // worker has not answered yet, by id.
+  std::map<std::wstring, HICON> mIcons;
+  std::list<std::wstring> mIconOrder;
+  std::map<LPARAM, std::wstring> mIconRequests;
+  LPARAM mNextIconRequest;
+
+  // Layout units: where the rows start, how high one is, and what is left under the last.
+  float mItemsTop, mItemHeight, mPaddingBottom;
+  int mMaxResults;
+  int mRescanSeconds;
+  std::wstring mEmptyText;
 
   std::wstring mQuery;
   std::wstring mPlaceholderText;
