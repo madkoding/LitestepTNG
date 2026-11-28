@@ -9,6 +9,7 @@
 ; Menus y notificaciones.
 PXMenuShadowPreset win11
 NotifyBoxShadowPreset win11
+LauncherShadowPreset win11
 
 ; Barra superior (tres piezas): la sombra cae hacia el escritorio.
 PXHotShadowPreset subtle
