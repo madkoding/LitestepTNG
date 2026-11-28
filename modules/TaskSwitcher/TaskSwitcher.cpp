@@ -81,7 +81,7 @@ void TaskSwitcher::LoadSettings() {
   layoutDefaults.mColumnSpacing = 0;
   mLayoutSettings.Load(mSettings, &layoutDefaults);
 
-  mTaskSize.width = (mWindow->GetSize().width - mLayoutSettings.mPadding.left - mLayoutSettings.mPadding.right - (mWindowsPerRow - 1) * mLayoutSettings.mColumnSpacing) / mWindowsPerRow;
+  mTaskSize.width = (mWindow->GetLayoutSize().width - mLayoutSettings.mPadding.left - mLayoutSettings.mPadding.right - (mWindowsPerRow - 1) * mLayoutSettings.mColumnSpacing) / mWindowsPerRow;
   mTaskSize.height = mTaskSize.width / 1.5707963f;
 }
 

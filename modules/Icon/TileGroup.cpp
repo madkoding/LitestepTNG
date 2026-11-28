@@ -260,7 +260,7 @@ void TileGroup::SetFolder(LPWSTR folder) {
   LoadFolderRequest request;
   request.blackList = mHiddenItems;
   request.folder = mWorkingFolder;
-  request.targetIconWidth = mTileSettings.mIconSize;
+  request.targetIconWidth = int(mTileSettings.mIconSize * mWindow->GetScale() + 0.5f);  // screen pixels
   nCore::LoadFolder(request, this);
 
   SHChangeNotifyEntry watchEntries[] = { { idList, FALSE } };
@@ -304,7 +304,9 @@ LPARAM TileGroup::ItemLoaded(UINT64 id, LoadItemResponse *item) {
     return 0;
   }
   int iconPosition = GetIconPosition(item->id);
-  RECT pos = mLayoutSettings.RectFromID(iconPosition, mTileWidth, mTileHeight, int(mWindow->GetSize().width + 0.5f), int(mWindow->GetSize().height + 0.5f));
+  // The tiles are children: laid out in layout units.
+  const D2D1_SIZE_F layout = mWindow->GetLayoutSize();
+  RECT pos = mLayoutSettings.RectFromID(iconPosition, mTileWidth, mTileHeight, int(layout.width + 0.5f), int(layout.height + 0.5f));
   Tile *icon = new Tile(this, item->id, mWorkingFolder, mTileWidth, mTileHeight, mTileSettings, item->thumbnail);
   icon->SetPosition(iconPosition, (int)pos.left, (int)pos.top);
   mTiles.push_back(icon);
@@ -436,7 +438,7 @@ void TileGroup::AddIcon(PCITEMID_CHILD pidl) {
 
   LoadItemRequest request;
   request.folder = mWorkingFolder;
-  request.targetIconWidth = mTileSettings.mIconSize;
+  request.targetIconWidth = int(mTileSettings.mIconSize * mWindow->GetScale() + 0.5f);  // screen pixels
     request.id = static_cast<PITEMID_CHILD>(ILClone(pidl));
   nCore::LoadFolderItem(request, this);
 }
@@ -480,7 +482,7 @@ void TileGroup::ReloadThumbnail(Tile *tile) {
   }
   LoadItemRequest request;
   request.folder = mWorkingFolder;
-  request.targetIconWidth = mTileSettings.mIconSize;
+  request.targetIconWidth = int(mTileSettings.mIconSize * mWindow->GetScale() + 0.5f);  // screen pixels
   request.id = static_cast<PITEMID_CHILD>(ILClone(tile->GetItem()));
   nCore::LoadFolderItem(request, this);
 }
