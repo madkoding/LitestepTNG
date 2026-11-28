@@ -1,6 +1,6 @@
-﻿param([int]$HangAfterMs = 6000, [int]$HangMs = 40000, [string]$Title = 'LSHungTest')
+param([int]$HangAfterMs = 6000, [int]$HangMs = 40000, [string]$Title = 'LSHungTest')
 # A test window that stops answering: shown minimized, then its UI thread sleeps.
-$log = Join-Path $PSScriptRoot 'hung-log.txt'
+$log = Join-Path $env:TEMP 'ls-hung-window.log'
 try {
   Add-Type -AssemblyName System.Windows.Forms
   Add-Type 'using System; using System.Runtime.InteropServices; public static class SW { [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); }'

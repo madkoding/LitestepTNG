@@ -26,13 +26,13 @@ public static class H {
 $ls = Get-Process litestep; $lsPid = $ls.Id
 $tasks = [H]::Wins($lsPid, 'LSTaskBarDrawable', 'MTasks')[0]
 $before = @([H]::Wins($lsPid, 'LSTaskBarDrawable', 'MinimizedShelf'))
-Remove-Item "$s\hung-log.txt" -ErrorAction SilentlyContinue
-$hp = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$s\hung.ps1`" -HangAfterMs 5000 -HangMs 45000" -PassThru -WindowStyle Hidden
+Remove-Item "$env:TEMP\ls-hung-window.log" -ErrorAction SilentlyContinue
+$hp = Start-Process powershell -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$s\hung-window.ps1`" -HangAfterMs 5000 -HangMs 45000" -PassThru -WindowStyle Hidden
 try {
   $target = [IntPtr]::Zero
   foreach ($i in 1..30) {
     Start-Sleep -Milliseconds 500
-    $line = Get-Content "$s\hung-log.txt" -ErrorAction SilentlyContinue | Where-Object { $_ -match '^shown handle (\d+)' } | Select-Object -First 1
+    $line = Get-Content "$env:TEMP\ls-hung-window.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match '^shown handle (\d+)' } | Select-Object -First 1
     if ($line) { $target = [IntPtr][long]($line -replace '\D', ''); break }
   }
   "test window: $target, exists: $([H]::IsWindow($target)), minimized: $([H]::IsIconic($target))"
