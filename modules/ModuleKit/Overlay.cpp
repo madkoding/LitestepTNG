@@ -11,6 +11,7 @@
 #include "../Utilities/CommonD2D.h"
 
 #include <Wincodec.h>
+#include <algorithm>
 
 using namespace D2D1;
 
@@ -54,12 +55,35 @@ HRESULT Overlay::ReCreateDeviceResources(ID2D1RenderTarget* renderTarget) {
       hr = factory->CreateFormatConverter(&converter);
     }
 
-    // Resize the source
+    // Resize the source to the overlay's size in screen pixels (its layout size times the UI
+    // scale, which is the render target's DPI / 96), and make the bitmap at that DPI: Direct2D
+    // then draws it pixel for pixel instead of stretching a layout-sized copy.
+    FLOAT dpiX = 96.0f, dpiY = 96.0f;
+    renderTarget->GetDpi(&dpiX, &dpiY);
+    const float scale = dpiX / 96.0f;
+    const UINT targetWidth = (std::max)(1u, (UINT)((position.right - position.left) * scale + 0.5f));
+    const UINT targetHeight = (std::max)(1u, (UINT)((position.bottom - position.top) * scale + 0.5f));
+    IWICBitmapScaler* prescaler = NULL;
+    IWICBitmapSource* scalerInput = source;
     if (SUCCEEDED(hr)) {
       hr = source->GetSize(&width, &height);
     }
+    // Enlarging by a fraction (a 16 px tray icon to 24 px) with a smooth filter blurs it:
+    // first enlarge it by whole pixels (nearest), then shrink that smoothly to the target.
+    if (SUCCEEDED(hr) && width > 0 && height > 0 && (targetWidth > width || targetHeight > height) &&
+        (targetWidth % width != 0 || targetHeight % height != 0)) {
+      const UINT factor = (targetWidth + width - 1) / width;
+      if (SUCCEEDED(factory->CreateBitmapScaler(&prescaler)) &&
+          SUCCEEDED(prescaler->Initialize(source, width * factor, height * factor, WICBitmapInterpolationModeNearestNeighbor))) {
+        scalerInput = prescaler;
+      }
+    }
     if (SUCCEEDED(hr)) {
-      hr = scaler->Initialize(source, (UINT)(position.right - position.left), (UINT)(position.bottom - position.top), WICBitmapInterpolationModeCubic);
+      const bool integerEnlarge = targetWidth >= width && width > 0 && targetWidth % width == 0 &&
+        scalerInput == source;
+      hr = scaler->Initialize(scalerInput, targetWidth, targetHeight,
+        integerEnlarge ? WICBitmapInterpolationModeNearestNeighbor :
+        (scalerInput != source ? WICBitmapInterpolationModeFant : WICBitmapInterpolationModeCubic));
     }
 
     // Convert it to an ID2D1Bitmap
@@ -67,8 +91,11 @@ HRESULT Overlay::ReCreateDeviceResources(ID2D1RenderTarget* renderTarget) {
       hr = converter->Initialize(scaler, GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, NULL, 0.f, WICBitmapPaletteTypeMedianCut);
     }
     if (SUCCEEDED(hr)) {
-      hr = renderTarget->CreateBitmapFromWicBitmap(converter, 0, &bitmap);
+      D2D1_BITMAP_PROPERTIES properties = D2D1::BitmapProperties(
+        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), dpiX, dpiY);
+      hr = renderTarget->CreateBitmapFromWicBitmap(converter, &properties, &bitmap);
     }
+    SAFERELEASE(prescaler);
 
     // Create a brush based on the bitmap
     if (SUCCEEDED(hr)) {

@@ -327,8 +327,30 @@ Window::OVERLAY Window::AddOverlay(D2D1_RECT_F position, HICON icon, int zOrder)
 
   Factories::GetWICFactory(reinterpret_cast<LPVOID*>(&factory));
 
+  // At a UI scale above 100 % the icon is drawn larger than it was made (tray icons are
+  // 16 px). If it was loaded from a resource, Windows can give the same icon at the size it
+  // is drawn at: much sharper than enlarging the small one.
+  HICON larger = nullptr;
+  const float scale = GetScale();
+  const int wanted = int((position.right - position.left) * scale + 0.5f);
+  if (scale > 1.0f && wanted > 0 && icon != nullptr) {
+    ICONINFO info = {};
+    if (GetIconInfo(icon, &info)) {
+      BITMAP bitmap = {};
+      const int current = (info.hbmColor && GetObject(info.hbmColor, sizeof(bitmap), &bitmap)) ? bitmap.bmWidth : 0;
+      if (info.hbmColor) DeleteObject(info.hbmColor);
+      if (info.hbmMask) DeleteObject(info.hbmMask);
+      if (current > 0 && current < wanted) {
+        larger = (HICON)CopyImage(icon, IMAGE_ICON, wanted, wanted, LR_COPYFROMRESOURCE);
+      }
+    }
+  }
+
   // Generate a WIC bitmap and call the overloaded AddOverlay function
-  factory->CreateBitmapFromHICON(icon, &source);
+  factory->CreateBitmapFromHICON(larger != nullptr ? larger : icon, &source);
+  if (larger != nullptr) {
+    DestroyIcon(larger);
+  }
   return AddOverlay(position, source, zOrder);
 }
 
@@ -712,6 +734,20 @@ float Window::GetScale() const
         top = top->mParent;
     }
     return top->mScale;
+}
+
+
+/// <summary>
+/// The theme's text antialiasing, except that Aliased (pixel fonts) becomes Grayscale at a
+/// fractional scale: a pixel font at 1.5 times its size has uneven, jagged strokes.
+/// </summary>
+D2D1_TEXT_ANTIALIAS_MODE Window::EffectiveTextAntialiasMode() const
+{
+    if (mWindowSettings.textAntiAliasMode == D2D1_TEXT_ANTIALIAS_MODE_ALIASED && mScale != floorf(mScale))
+    {
+        return D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE;
+    }
+    return mWindowSettings.textAntiAliasMode;
 }
 
 
@@ -1555,7 +1591,7 @@ HRESULT Window::ReCreateDeviceResources()
                 );
                 if (SUCCEEDED(hr))
                 {
-                    mRenderTarget->SetTextAntialiasMode(mWindowSettings.textAntiAliasMode);
+                    mRenderTarget->SetTextAntialiasMode(EffectiveTextAntialiasMode());
                     mRenderTargetScale = mScale;
                 }
             }
@@ -2176,6 +2212,7 @@ void Window::SetPosition(Distance x, Distance y, Distance width, Distance height
       VERIFY_HR(mRenderTarget->Resize(D2D1::SizeU(UINT32(mSize.width + 0.5f), UINT32(mSize.height + 0.5f))));
       if (mRenderTargetScale != mScale) {
         mRenderTarget->SetDpi(96.0f * mScale, 96.0f * mScale);
+        mRenderTarget->SetTextAntialiasMode(EffectiveTextAntialiasMode());
         mRenderTargetScale = mScale;
       }
     }

@@ -434,9 +434,19 @@ Spec and plan: `docs\superpowers\specs\2026-11-28-hidpi-scale-design.md`,
   - Frames uses `UseMonitorDpiOnly()`: it covers other programs' title bars, so it follows
     Windows' scale only, not LSScale.
 - **Pictures:** `ImageInterpolation Linear|Nearest|Auto` (a plain theme-wide line, or per
-  prefix); `Auto` = nearest-neighbour at whole scales ≥ 2. LiteStep Enhanced sets `Auto`: its
-  pixel art is crisp at 200 % and soft at 125-175 % (accepted). Desktop icons are requested at
-  their size × scale; tray icons come from other programs at the system DPI and are upscaled.
+  prefix); `Auto` = nearest-neighbour at whole scales ≥ 2, and at fractional scales (125-175 %)
+  "sharp bilinear": `Brush` enlarges the picture by the next whole number with
+  nearest-neighbour, as a bitmap of that many times the DPI (same size in layout units), and
+  Direct2D only shrinks it. LiteStep Enhanced sets `Auto`. (Plain linear enlargement smeared
+  its pixel art at 150 %; the user reported it.)
+- **Overlays / icons** (`Overlay.cpp`) are resampled by WIC to their size in **screen pixels**
+  and made at the render target's DPI, so Direct2D draws them 1:1 (they used to be resampled to
+  their layout size and then stretched). Enlarging by a fraction goes nearest to a whole
+  multiple first, then Fant down. `Window::AddOverlay(HICON)` first asks
+  `CopyImage(..., LR_COPYFROMRESOURCE)` for the icon at the drawn size (tray icons, 16 px, came
+  out blurry at 150 %). Desktop icons are requested at their size × scale.
+- **Text:** `TextAntiAliasMode Aliased` (pixel fonts) becomes Grayscale at a fractional scale
+  (`Window::EffectiveTextAntialiasMode`): a pixel font at 1.5 × its size has uneven strokes.
 - **Checks:** `tools\window-snapshot.ps1` lists every LiteStep window rect; at 100 % it must
   equal a snapshot taken before a change. To try a scale without the menu:
   `litestep.exe "!LSScale 200"`, then `!LSScale auto` (both recycle). Verified 2026-11-28:

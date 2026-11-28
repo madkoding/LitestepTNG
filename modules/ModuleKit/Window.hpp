@@ -388,6 +388,7 @@ private:
     bool mMonitorDpiOnly = false;
     // The scale for a top-level rectangle in screen pixels (LSScale or Windows' DPI).
     float ScaleForRect(const RECT &rect) const;
+    D2D1_TEXT_ANTIALIAS_MODE EffectiveTextAntialiasMode() const;
 
     // Layout units of this window's content to physical pixels of its top-level window,
     // rounded outwards (for invalidation).
