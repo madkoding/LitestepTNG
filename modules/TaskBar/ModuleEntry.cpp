@@ -303,6 +303,18 @@ static void StopCopyWorkAreas()
 /// <summary>
 /// Throws every taskbar away and makes them again (a refresh, or the monitors changed).
 /// </summary>
+/// <summary>
+/// Asks for every taskbar to be made again (posted: not from inside a taskbar's own message).
+/// </summary>
+void RequestTaskbarRebuild()
+{
+    if (sRebuildMessage != 0)
+    {
+        PostMessage(gLSModule.GetMessageWindow(), sRebuildMessage, 0, 0);
+    }
+}
+
+
 static void RebuildTaskbars()
 {
     StopShelf();

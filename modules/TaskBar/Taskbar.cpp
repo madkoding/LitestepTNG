@@ -16,6 +16,9 @@
 
 #include <algorithm>
 
+// ModuleEntry.cpp: every taskbar is made again (posted).
+void RequestTaskbarRebuild();
+
 
 /// <summary>
 /// Constructor
@@ -278,6 +281,12 @@ LRESULT WINAPI Taskbar::HandleMessage(HWND window, UINT message, WPARAM wParam, 
   switch (message) {
   case Window::WM_SIZECHANGE:
     Relayout();
+    return 0;
+
+  case Window::WM_SCALECHANGE:
+    // A copy on another monitor, placed from its monitor's geometry: made again at the new
+    // scale.
+    RequestTaskbarRebuild();
     return 0;
 
   default:

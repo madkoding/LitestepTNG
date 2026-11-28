@@ -90,6 +90,12 @@ public:
         //
         WM_HIDDEN,
 
+        // Sent to the handler of a top-level window that a module placed in screen pixels when
+        // its UI scale changed (Windows' scale of its monitor, WM_DPICHANGED). The window has
+        // kept its screen rectangle at the new scale; the module places it again by its own
+        // rules (a taskbar copy spans its monitor, the tray grows from its right edge).
+        WM_SCALECHANGE,
+
         // The first message aviailable for registration.
         WM_FIRSTREGISTERED
     };
@@ -389,6 +395,8 @@ private:
     float mAnimationScaleHint = 0.0f;
     // The window has been placed once (mScale is the scale of where it is).
     bool mPlaced = false;
+    // The last placement came from screen pixels (a module), not from the theme's settings.
+    bool mPlacedFromScreen = false;
     bool mMonitorDpiOnly = false;
     // The scale for a top-level rectangle in screen pixels (LSScale or Windows' DPI).
     float ScaleForRect(const RECT &rect) const;

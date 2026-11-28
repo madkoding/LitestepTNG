@@ -470,7 +470,20 @@ Spec and plan: `docs\superpowers\specs\2026-11-28-hidpi-scale-design.md`,
   popups, notifications, OSD, desktop icons scaled and placed, smoke test passing at 200 %,
   a posted click landing on the scaled tray icon; mixed scales through `ScaleTestDpi` (above).
   Not verified: a monitor whose real Windows scale is not 100 % (none here), and a window
-  dragged by the user across monitors of different scales (WM_DPICHANGED path).
+  dragged by the user across monitors of different scales.
+- **Windows' scale changes at run time** (`WM_DPICHANGED`, also what a window gets when dragged
+  to a monitor of another scale): `Window` re-reads the scale settings (`Scale::Reload`) and
+  lays out again. A window placed from the theme re-evaluates its settings; a window a module
+  placed in screen pixels keeps its rectangle at the new scale and gets
+  `Window::WM_SCALECHANGE`, so the module places it again by its own rules (taskbar copies:
+  `RequestTaskbarRebuild`; the tray: `Tray::ComputeTargets` from the theme geometry it kept,
+  then `Relayout`). Checked by sending `WM_DPICHANGED` with `SendMessageTimeout` together with
+  `ScaleTestDpi`: the right taskbar copy went 26 -> 39 px and back, the top bar 48 -> 72, the
+  tray 212x25 -> 318x38, all back to the baseline. **`PostMessage(WM_DPICHANGED)` from another
+  process fails with error 1159 (ERROR_MESSAGE_SYNC_ONLY)**: its lParam is a pointer, so it
+  must be sent; an earlier test that posted it silently delivered nothing. Changing Windows'
+  real display scale from a script was refused by the permission classifier: a real non-100 %
+  monitor is still for the user to try.
 
 ### Theme files (layout since 2026-11-25)
 - `theme.rc` is a header plus `include` lines; each area has its own file of ~50–150 lines
