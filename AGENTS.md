@@ -408,6 +408,43 @@ build, matching the original theme's preview screenshot (1024×768; not part of 
 - `Settings::GetLine` returns false when the value comes from a style (`Group`) although it
   fills the buffer: check the buffer, not the result (that hid every shadow set on a style).
 
+### UI scale / HiDPI (since 2026-11-28)
+Spec and plan: `docs\superpowers\specs\2026-11-28-hidpi-scale-design.md`,
+`docs\superpowers\plans\2026-11-28-hidpi-scale.md`.
+- **Setting:** the menu's *Escala* submenu (`config\menus\scale.rc`, next to Themes in every
+  theme) runs Core's `!LSScale auto|<percent>`, which writes `HKCU\Software\LiteStepTNG\Scale`
+  (REG_SZ) and recycles. `LSScale` in an rc file (personal.rc) overrides it. `auto` = Windows'
+  scale of each window's monitor; a percent (clamped 50-300) replaces it on every monitor.
+  `[Scale]` shows the current value. `ModuleKit\ScaleLogic` is the std-only rule (tested by
+  `test_scale_logic.py`), `ModuleKit\Scale` reads rc / registry / `GetDpiForMonitor`.
+- **Units (the contract):** themes are written in *layout units* (LU) = physical pixels at
+  100 %. A top-level `Window` keeps `GetSize`/`GetPosition` and its HWND in **physical
+  pixels**; its render target is created at `96 * scale` DPI, so its content — children,
+  text, images, `drawingArea`, mouse coordinates given to handlers — is in LU and Direct2D
+  scales it. `GetScale()` and `GetLayoutSize()` (content size in LU) are what module code uses.
+  - A top-level rect from the theme (`Distance`): pixel terms × the scale of the monitor it
+    lands on; percentages still measure the primary monitor.
+  - `SetPosition(float...)`, `Move(float...)`, `SetAnimation(float...)` on a top-level window
+    take **screen pixels** (module code places windows from the cursor, the work area, other
+    windows); the `Distance` overloads take theme units.
+  - Module code that adds theme pixels (margins, gaps, offsets, sizes) to screen coordinates
+    multiplies them by the scale (`Scale::ForRect` of the monitor involved, or `GetScale()`);
+    code that lays out children from its window's size uses `GetLayoutSize()`, never
+    `GetSize()` (at 200 % the desktop icons were placed off their window that way).
+  - Frames uses `UseMonitorDpiOnly()`: it covers other programs' title bars, so it follows
+    Windows' scale only, not LSScale.
+- **Pictures:** `ImageInterpolation Linear|Nearest|Auto` (a plain theme-wide line, or per
+  prefix); `Auto` = nearest-neighbour at whole scales ≥ 2. LiteStep Enhanced sets `Auto`: its
+  pixel art is crisp at 200 % and soft at 125-175 % (accepted). Desktop icons are requested at
+  their size × scale; tray icons come from other programs at the system DPI and are upscaled.
+- **Checks:** `tools\window-snapshot.ps1` lists every LiteStep window rect; at 100 % it must
+  equal a snapshot taken before a change. To try a scale without the menu:
+  `litestep.exe "!LSScale 200"`, then `!LSScale auto` (both recycle). Verified 2026-11-28:
+  100 % identical to the pre-branch baseline; 150 % and 200 %: bars, tray, taskbar copies,
+  popups, notifications, OSD, desktop icons scaled and placed, smoke test passing at 200 %,
+  a posted click landing on the scaled tray icon. Not verified: `auto` on a monitor whose
+  Windows scale is not 100 % (none here), a window moving between monitors of different scale.
+
 ### Theme files (layout since 2026-11-25)
 - `theme.rc` is a header plus `include` lines; each area has its own file of ~50–150 lines
   (`general.rc`, `styles.rc`, `bar-*.rc`, `popups.rc` = menu skin, `menus.rc`, `notify.rc`…).
