@@ -13,7 +13,9 @@
 //   OSDVolumeWhenExplorer  also show volume changes when Explorer is the shell (false: it
 //                          shows its own indicator for the keys)
 //
-// Bangs: !OSDShow "text", !OSDHide
+// Bangs: !OSDShow "text", !OSDHide,
+//        !OSDBrightness <+n | -n | n> (the monitor under the mouse; "all <...>" = every
+//        monitor, shown on the one under the mouse)
 //
 // It does not subscribe to LM_FULLSCREENACTIVATED: that message is what sends every other
 // module's windows behind a fullscreen app. The OSD stays above it, as Windows' own does.
@@ -21,6 +23,7 @@
 #include "../ModuleKit/LiteStep.h"
 #include "../ModuleKit/LSModule.hpp"
 
+#include "Brightness.hpp"
 #include "Messages.h"
 #include "OsdLogic.h"
 #include "OsdWindow.hpp"
@@ -110,6 +113,31 @@ static void ShowBang(HWND, LPCWSTR args) {
 }
 
 
+/// <summary>
+/// !OSDBrightness +10 | -10 | 40 | all +10 ...
+/// </summary>
+static void BrightnessBang(HWND, LPCWSTR args) {
+  OsdLogic::BrightnessArgs parsed;
+  if (args == nullptr || !OsdLogic::ParseBrightnessArgs(args, parsed)) {
+    return;
+  }
+  POINT cursor;
+  GetCursorPos(&cursor);
+  HMONITOR underMouse = MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY);
+  if (!parsed.all) {
+    Brightness::Request(underMouse, parsed, true);
+    return;
+  }
+  // Every monitor; the OSD shows the one under the mouse.
+  std::pair<HMONITOR, OsdLogic::BrightnessArgs> request(underMouse, parsed);
+  EnumDisplayMonitors(nullptr, nullptr, [] (HMONITOR monitor, HDC, LPRECT, LPARAM data) -> BOOL {
+    auto *all = reinterpret_cast<std::pair<HMONITOR, OsdLogic::BrightnessArgs>*>(data);
+    Brightness::Request(monitor, all->second, monitor == all->first);
+    return TRUE;
+  }, LPARAM(&request));
+}
+
+
 static void HideBang(HWND, LPCWSTR) {
   if (sOsd) {
     sOsd->HideNow();
@@ -132,9 +160,11 @@ EXPORT_CDECL(int) initModuleW(HWND parent, HINSTANCE instance, LPCWSTR /* path *
   LoadSettings();
   sOsd.reset(new OsdWindow());
   VolumeWatcher::Start(gLSModule.GetMessageWindow());
+  Brightness::Start(gLSModule.GetMessageWindow());
 
   LiteStep::AddBangCommand(L"!OSDShow", ShowBang);
   LiteStep::AddBangCommand(L"!OSDHide", HideBang);
+  LiteStep::AddBangCommand(L"!OSDBrightness", BrightnessBang);
 
   return 0;
 }
@@ -157,6 +187,13 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
 
   case WM_OSD_VOLUME:
     OnVolume(int(wParam), lParam != 0);
+    return 0;
+
+  case WM_OSD_BRIGHTNESS:
+    if (sOsd) {
+      std::wstring text = OsdLogic::FormatLevel(sBrightnessText, int(wParam));
+      sOsd->ShowText(text.c_str(), OsdWindow::Where::MonitorBottom, HMONITOR(lParam));
+    }
     return 0;
 
   case WM_OSD_AUDIODEVICE:
@@ -185,6 +222,8 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
 EXPORT_CDECL(void) quitModule(HINSTANCE /* instance */) {
   LiteStep::RemoveBangCommand(L"!OSDShow");
   LiteStep::RemoveBangCommand(L"!OSDHide");
+  LiteStep::RemoveBangCommand(L"!OSDBrightness");
+  Brightness::Stop();
   VolumeWatcher::Stop();
   sOsd.reset();
   gLSModule.DeInitalize();

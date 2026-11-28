@@ -9,3 +9,6 @@ DesktopMiddleClick !PopupStartMenu
 *HotKey CTRLALT F12 !PopupStartMenu
 *HotKey WIN X       !PopupContext
 *HotKey CTRLALT R   !Recycle
+; Screen brightness of the monitor under the mouse (OSD.dll: DDC/CI or a laptop panel)
+*HotKey CTRLALT PAGEUP   !OSDBrightness +10
+*HotKey CTRLALT PAGEDOWN !OSDBrightness -10
