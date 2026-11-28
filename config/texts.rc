@@ -10,3 +10,7 @@ nPopupUnpinText "$TxtUnpinFavorite$"
 ; The row a folder popup shows while it is being read (also the default of every submenu,
 ; StartMenu's included, whose style does not set its own)
 nPopupLoadingText "$TxtLoading$"
+; On-screen display (OSD.dll): the label before the percentage, and the muted state
+OSDVolumeText "$TxtVolume$"
+OSDMuteText "$TxtMute$"
+OSDBrightnessText "$TxtBrightness$"

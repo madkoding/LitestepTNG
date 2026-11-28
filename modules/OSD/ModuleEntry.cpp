@@ -9,6 +9,9 @@
 // OSDFontSize, OSDFontColor, OSDTextShadow*, OSDShowAnimation*, OSDHideAnimation*...):
 //   OSDDuration          ms the OSD stays after the last change (1500)
 //   OSDBrightnessBottom  px between a brightness OSD and its monitor's work-area bottom (120)
+//   OSDVolumeText / OSDMuteText / OSDBrightnessText  the labels (config\texts.rc: $Txt...$)
+//   OSDVolumeWhenExplorer  also show volume changes when Explorer is the shell (false: it
+//                          shows its own indicator for the keys)
 //
 // Bangs: !OSDShow "text", !OSDHide
 //
@@ -19,10 +22,16 @@
 #include "../ModuleKit/LSModule.hpp"
 
 #include "Messages.h"
+#include "OsdLogic.h"
 #include "OsdWindow.hpp"
 #include "Version.h"
+#include "VolumeWatcher.hpp"
 
 #include <memory>
+#include <string>
+
+#include <shlwapi.h>
+#pragma comment(lib, "shlwapi.lib")
 
 // The LSModule class.
 LSModule gLSModule(TEXT(MODULE_NAME), TEXT(MODULE_AUTHOR), MakeVersion(MODULE_VERSION));
@@ -31,6 +40,62 @@ LSModule gLSModule(TEXT(MODULE_NAME), TEXT(MODULE_AUTHOR), MakeVersion(MODULE_VE
 static UINT gLSMessages[] = { LM_GETREVID, LM_REFRESH, 0 };
 
 static std::unique_ptr<OsdWindow> sOsd;
+
+static std::wstring sVolumeText, sMuteText, sBrightnessText;
+static bool sVolumeWhenExplorer;
+
+// The last volume shown, so an event that changes neither (balance, one channel) shows nothing.
+static int sLastPercent = -1;
+static bool sLastMuted = false;
+
+
+static void LoadSettings() {
+  Settings settings(L"OSD");
+  WCHAR buffer[MAX_LINE_LENGTH];
+  settings.GetString(L"VolumeText", buffer, _countof(buffer), L"Volume");
+  sVolumeText = buffer;
+  settings.GetString(L"MuteText", buffer, _countof(buffer), L"Mute");
+  sMuteText = buffer;
+  settings.GetString(L"BrightnessText", buffer, _countof(buffer), L"Brightness");
+  sBrightnessText = buffer;
+  sVolumeWhenExplorer = settings.GetBool(L"VolumeWhenExplorer", false);
+}
+
+
+/// <summary>
+/// True when explorer.exe owns the shell window (the same test as Core's MediaControl).
+/// Checked on every change, so a session handed to Explorer by !Quit is followed.
+/// </summary>
+static bool ExplorerIsShell() {
+  HWND shell = GetShellWindow();
+  if (shell == nullptr) return false;
+  DWORD processId = 0;
+  GetWindowThreadProcessId(shell, &processId);
+  bool explorer = false;
+  if (HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processId)) {
+    WCHAR path[MAX_PATH];
+    DWORD length = _countof(path);
+    if (QueryFullProcessImageNameW(process, 0, path, &length)) {
+      explorer = _wcsicmp(PathFindFileNameW(path), L"explorer.exe") == 0;
+    }
+    CloseHandle(process);
+  }
+  return explorer;
+}
+
+
+static void OnVolume(int percent, bool muted) {
+  if (percent == sLastPercent && muted == sLastMuted) {
+    return;
+  }
+  sLastPercent = percent;
+  sLastMuted = muted;
+  if (!sOsd || (!sVolumeWhenExplorer && ExplorerIsShell())) {
+    return;
+  }
+  std::wstring text = muted ? sMuteText : OsdLogic::FormatLevel(sVolumeText, percent);
+  sOsd->ShowText(text.c_str(), OsdWindow::Where::Tray);
+}
 
 
 /// <summary>
@@ -64,7 +129,9 @@ EXPORT_CDECL(int) initModuleW(HWND parent, HINSTANCE instance, LPCWSTR /* path *
     return 1;
   }
 
+  LoadSettings();
   sOsd.reset(new OsdWindow());
+  VolumeWatcher::Start(gLSModule.GetMessageWindow());
 
   LiteStep::AddBangCommand(L"!OSDShow", ShowBang);
   LiteStep::AddBangCommand(L"!OSDHide", HideBang);
@@ -88,6 +155,14 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
     SendMessage(GetLitestepWnd(), LM_UNREGISTERMESSAGE, (WPARAM)window, (LPARAM)gLSMessages);
     return 0;
 
+  case WM_OSD_VOLUME:
+    OnVolume(int(wParam), lParam != 0);
+    return 0;
+
+  case WM_OSD_AUDIODEVICE:
+    VolumeWatcher::Reattach();
+    return 0;
+
   case WM_OSD_HIDDEN:
     if (sOsd) {
       sOsd->OnHidden();
@@ -95,7 +170,8 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
     return 0;
 
   case LM_REFRESH:
-    // The skin may have changed.
+    // The skin or the language may have changed.
+    LoadSettings();
     sOsd.reset(new OsdWindow());
     return 0;
   }
@@ -109,6 +185,7 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
 EXPORT_CDECL(void) quitModule(HINSTANCE /* instance */) {
   LiteStep::RemoveBangCommand(L"!OSDShow");
   LiteStep::RemoveBangCommand(L"!OSDHide");
+  VolumeWatcher::Stop();
   sOsd.reset();
   gLSModule.DeInitalize();
 }

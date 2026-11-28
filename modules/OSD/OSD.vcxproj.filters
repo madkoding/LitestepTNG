@@ -4,12 +4,14 @@
     <ClCompile Include="ModuleEntry.cpp" />
     <ClCompile Include="OsdLogic.cpp" />
     <ClCompile Include="OsdWindow.cpp" />
+    <ClCompile Include="VolumeWatcher.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Messages.h" />
     <ClInclude Include="OsdLogic.h" />
     <ClInclude Include="OsdWindow.hpp" />
     <ClInclude Include="Version.h" />
+    <ClInclude Include="VolumeWatcher.hpp" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="OSD.rc" />
