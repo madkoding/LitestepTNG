@@ -46,6 +46,7 @@ LoadModule $LiteStepDir$TaskSwitcher.dll
 LoadModule $LiteStepDir$Label.dll
 LoadModule $LiteStepDir$StartMenu.dll
 LoadModule $LiteStepDir$Notify.dll
+LoadModule $LiteStepDir$OSD.dll
 LoadModule $LiteStepDir$Frames.dll
 LoadModule $LiteStepDir$Icon.dll
 

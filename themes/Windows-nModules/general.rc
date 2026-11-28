@@ -18,6 +18,7 @@ LoadModule $LiteStepDir$Label.dll
 LoadModule $LiteStepDir$Clock.dll
 LoadModule $LiteStepDir$StartMenu.dll
 LoadModule $LiteStepDir$Notify.dll
+LoadModule $LiteStepDir$OSD.dll
 LoadModule $LiteStepDir$VWM.dll
 LoadModule $LiteStepDir$Calendar.dll
 LoadModule $LiteStepDir$Panels.dll

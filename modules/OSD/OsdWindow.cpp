@@ -1,0 +1,143 @@
+//-------------------------------------------------------------------------------------------------
+// /OSD/OsdWindow.cpp
+// The nModules Project
+//
+// The on-screen display window.
+//-------------------------------------------------------------------------------------------------
+#include "OsdWindow.hpp"
+#include "Messages.h"
+
+#include "../ModuleKit/LiteStep.h"
+#include "../ModuleKit/LSModule.hpp"
+
+#include <cmath>
+
+extern LSModule gLSModule;
+
+// Above everything, never in the way of the mouse, hidden until something happens. The text
+// comes from the module, not from the theme, so it is not parsed for [dynamic text].
+static const WindowSettings sDefaults([] (WindowSettings &defaults) {
+  defaults.width = 260;
+  defaults.height = 48;
+  defaults.alwaysOnTop = true;
+  defaults.clickThrough = true;
+  defaults.evaluateText = false;
+});
+
+static const StateRender<OsdWindow::States>::InitData sInitData(
+    [] (StateRender<OsdWindow::States>::InitData &initData) {
+  for (auto &state : initData) {
+    // Text only, unless the theme gives it a background.
+    state.defaults.brushSettings[::State::BrushType::Background].color = Color::Create(0x00000000);
+    state.defaults.brushSettings[::State::BrushType::Text].color = Color::Create(0xFFFFFFFF);
+  }
+});
+
+
+OsdWindow::OsdWindow()
+    : Drawable(L"OSD")
+    , mHideTimer(0)
+    , mLeaving(false)
+    , mPending(false)
+    , mPendingWhere(Where::Tray)
+    , mPendingMonitor(nullptr) {
+  mStateRender.Load(sInitData, mSettings);
+  mWindowSettings.Load(mSettings, &sDefaults);
+  mDuration = mSettings->GetInt(L"Duration", 1500);
+  mBrightnessBottom = mSettings->GetInt(L"BrightnessBottom", 120);
+  mWindow->Initialize(mWindowSettings, &mStateRender);
+}
+
+
+OsdWindow::~OsdWindow() {
+  StopHideTimer();
+}
+
+
+void OsdWindow::Place(Where where, HMONITOR monitor) {
+  if (where == Where::Tray || monitor == nullptr) {
+    mWindow->SetPosition(mWindowSettings.x, mWindowSettings.y, mWindowSettings.width,
+      mWindowSettings.height);
+    return;
+  }
+
+  MONITORINFO info = { sizeof(MONITORINFO) };
+  if (!GetMonitorInfoW(monitor, &info)) {
+    Place(Where::Tray, nullptr);
+    return;
+  }
+  // Pixels, worked out against that monitor: percentages in the theme measure against the
+  // primary one.
+  const D2D1_SIZE_F size = mWindow->GetSize();
+  const RECT &area = info.rcWork;
+  const float x = floorf(area.left + (area.right - area.left - size.width) / 2.0f);
+  const float y = float(area.bottom - mBrightnessBottom) - size.height;
+  mWindow->SetPosition(x, y, size.width, size.height);
+}
+
+
+void OsdWindow::ShowText(LPCWSTR text, Where where, HMONITOR monitor) {
+  if (mLeaving) {
+    // Cannot be stopped half way: shown again as soon as it is gone.
+    mPending = true;
+    mPendingText = text;
+    mPendingWhere = where;
+    mPendingMonitor = monitor;
+    return;
+  }
+
+  Place(where, monitor);
+  mWindow->SetText(text);
+  if (!mWindow->IsVisible()) {
+    mWindow->Show();
+  } else {
+    mWindow->Repaint();
+  }
+  StartHideTimer();
+}
+
+
+void OsdWindow::HideNow() {
+  StopHideTimer();
+  mPending = false;
+  if (mWindow->IsVisible() && !mLeaving) {
+    mLeaving = true;
+    mWindow->HideAnimated([] () {
+      PostMessageW(gLSModule.GetMessageWindow(), WM_OSD_HIDDEN, 0, 0);
+    });
+  }
+}
+
+
+void OsdWindow::OnHidden() {
+  mLeaving = false;
+  if (mPending) {
+    mPending = false;
+    ShowText(mPendingText.c_str(), mPendingWhere, mPendingMonitor);
+  }
+}
+
+
+void OsdWindow::StartHideTimer() {
+  StopHideTimer();
+  mHideTimer = mWindow->SetCallbackTimer(UINT(mDuration > 0 ? mDuration : 1), this);
+}
+
+
+void OsdWindow::StopHideTimer() {
+  if (mHideTimer != 0) {
+    mWindow->ClearCallbackTimer(mHideTimer);
+    mHideTimer = 0;
+  }
+}
+
+
+LRESULT WINAPI OsdWindow::HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam,
+    LPVOID) {
+  if (message == WM_TIMER && wParam == mHideTimer) {
+    HideNow();
+    return 0;
+  }
+  mEventHandler->HandleMessage(window, message, wParam, lParam);
+  return DefWindowProc(window, message, wParam, lParam);
+}

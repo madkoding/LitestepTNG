@@ -1,0 +1,30 @@
+; ==============================================================================
+;  Glass - on-screen display (OSD.dll)
+;  States in large letters above the tray: volume and mute on any change, and
+;  brightness (Ctrl+Alt+PageUp / PageDown) centred at the bottom of the monitor that
+;  changed. Hides by itself after OSDDuration ms.
+;  Try:  !OSDShow "VOLUME 58 %"
+; ==============================================================================
+OSDDuration 1500
+OSDBrightnessBottom 120
+
+; Above the tray dock (TrayDockX 100%-460, width 320: right edge at 100%-140).
+OSDX 100%-140-360
+OSDY 100%-48-52-6
+OSDWidth 360
+OSDHeight 52
+OSDFont "Segoe UI Semibold"
+OSDFontSize 32
+OSDFontColor #FFFFFFFF
+OSDTextAlign Right
+OSDTextVerticalAlign Middle
+OSDTextShadowColor #CC000000
+OSDTextShadowOffsetX 0
+OSDTextShadowOffsetY 2
+OSDTextShadowBlur 4
+OSDColor #00000000
+OSDShadowPreset none
+OSDShowAnimationDuration 150
+OSDShowAnimationOffset 8
+OSDHideAnimationDuration 250
+OSDHideAnimationOffset 8

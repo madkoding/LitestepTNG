@@ -125,6 +125,14 @@ if ($loaded -contains 'Notify.dll') {
     Check '!NotifyClear test removes the test box' (Wait-Until { [Smoke]::Windows('LSNotifyDrawable', 'NotifyBox').Count -lt $shown })
 }
 
+# --- on-screen display -----------------------------------------------------------
+# Started without Bang's pause: the OSD hides by itself after OSDDuration (1.5 s).
+if ($loaded -contains 'OSD.dll') {
+    Start-Process (Join-Path $LiteStepDir 'litestep.exe') -ArgumentList '!OSDShow "smoke"'
+    Check '!OSDShow shows the OSD' (Wait-Until { [Smoke]::Windows('LSOSDDrawable', 'OSD').Count -gt 0 })
+    Check 'the OSD hides by itself' (Wait-Until { [Smoke]::Windows('LSOSDDrawable', 'OSD').Count -eq 0 })
+}
+
 # --- window frames and sending a window to another desktop --------------------------
 $test = Start-Process charmap.exe -PassThru
 Start-Sleep -Seconds 3
