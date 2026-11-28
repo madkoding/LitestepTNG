@@ -20,6 +20,7 @@
 #include "../Utilities/CommonD2D.h"
 #include "../Utilities/Math.h"
 #include "../Utilities/StringUtils.h"
+#include "Scale.hpp"
 
 #include <algorithm>
 #include <dwmapi.h>
@@ -431,8 +432,8 @@ void Window::StepShowAnimation() {
 
   // Slide relative to mPosition, so a resize/move during the animation is respected.
   if (mWindowSettings.showAnimationOffset != 0 || mWindowSettings.showAnimationOffsetX != 0) {
-    float offsetY = mWindowSettings.showAnimationOffset * (1.0f - eased);
-    float offsetX = mWindowSettings.showAnimationOffsetX * (1.0f - eased);
+    float offsetY = mWindowSettings.showAnimationOffset * mScale * (1.0f - eased);
+    float offsetX = mWindowSettings.showAnimationOffsetX * mScale * (1.0f - eased);
     SetWindowPos(this->window, nullptr, int(floorf(mPosition.x + offsetX + 0.5f)), int(floorf(mPosition.y + offsetY + 0.5f)),
       0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
   }
@@ -692,10 +693,68 @@ void Window::GetScreenRect(LPRECT rect)
 {
     RECT r;
     GetWindowRect(this->window, &r);
-    rect->left = r.left + (LONG)this->drawingArea.left;
-    rect->top = r.top + (LONG)this->drawingArea.top;
-    rect->right = r.left + (LONG)this->drawingArea.right;
-    rect->bottom = r.top + (LONG)this->drawingArea.bottom;
+    const float scale = GetScale();
+    rect->left = r.left + (LONG)floorf(this->drawingArea.left * scale + 0.5f);
+    rect->top = r.top + (LONG)floorf(this->drawingArea.top * scale + 0.5f);
+    rect->right = r.left + (LONG)floorf(this->drawingArea.right * scale + 0.5f);
+    rect->bottom = r.top + (LONG)floorf(this->drawingArea.bottom * scale + 0.5f);
+}
+
+
+/// <summary>
+/// The UI scale of this window's top-level window.
+/// </summary>
+float Window::GetScale() const
+{
+    const Window *top = this;
+    while (top->mIsChild && top->mParent != nullptr)
+    {
+        top = top->mParent;
+    }
+    return top->mScale;
+}
+
+
+/// <summary>
+/// The size of this window's content in layout units.
+/// </summary>
+D2D1_SIZE_F Window::GetLayoutSize() const
+{
+    if (mIsChild || mScale == 1.0f)
+    {
+        return mSize;
+    }
+    return D2D1::SizeF(mSize.width / mScale, mSize.height / mScale);
+}
+
+
+/// <summary>
+/// Layout units of the content to physical pixels of the top-level window, rounded outwards.
+/// </summary>
+RECT Window::ToPhysical(LPCRECT layout) const
+{
+    const float scale = GetScale();
+    if (scale == 1.0f)
+    {
+        return *layout;
+    }
+    RECT r = {
+        (LONG)floorf(layout->left * scale), (LONG)floorf(layout->top * scale),
+        (LONG)ceilf(layout->right * scale), (LONG)ceilf(layout->bottom * scale) };
+    return r;
+}
+
+
+/// <summary>
+/// The scale of this top-level window may have changed (another monitor, another DPI):
+/// lays it out again from its settings.
+/// </summary>
+void Window::ReapplyScale()
+{
+    if (!mIsChild)
+    {
+        SetPosition(mWindowSettings.x, mWindowSettings.y, mWindowSettings.width, mWindowSettings.height);
+    }
 }
 
 
@@ -754,6 +813,15 @@ LRESULT WINAPI Window::HandleMessage(HWND window, UINT msg, WPARAM wParam, LPARA
     if (msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST && !mDontForwardMouse)
     {
         UpdateLock updateLock(this);
+
+        // The children and the handlers work in layout units. The wheel messages carry screen
+        // coordinates and are left as they are.
+        if (!mIsChild && mScale != 1.0f && msg != WM_MOUSEWHEEL && msg != WM_MOUSEHWHEEL)
+        {
+            lParam = MAKELPARAM(
+                (short)floorf(GET_X_LPARAM(lParam) / mScale),
+                (short)floorf(GET_Y_LPARAM(lParam) / mScale));
+        }
 
         int xPos = GET_X_LPARAM(lParam);
         int yPos = GET_Y_LPARAM(lParam);
@@ -847,6 +915,15 @@ LRESULT WINAPI Window::HandleMessage(HWND window, UINT msg, WPARAM wParam, LPARA
         }
         return 1;
 
+    case WM_DPICHANGED:
+        if (!mIsChild)
+        {
+            // The rectangle Windows suggests assumes Windows' own scaling: lay out again.
+            ReapplyScale();
+            return 0;
+        }
+        break;
+
     case WM_PAINT:
         {
             bool inAnimation = false;
@@ -859,7 +936,8 @@ LRESULT WINAPI Window::HandleMessage(HWND window, UINT msg, WPARAM wParam, LPARA
                 if (ReCreateDeviceResources() == S_OK)
                 {
                     D2D1_RECT_F d2dUpdateRect = D2D1::RectF(
-                        (FLOAT)updateRect.left, (FLOAT)updateRect.top, (FLOAT)updateRect.right, (FLOAT)updateRect.bottom);
+                        (FLOAT)updateRect.left / mScale, (FLOAT)updateRect.top / mScale,
+                        (FLOAT)updateRect.right / mScale, (FLOAT)updateRect.bottom / mScale);
 
                     mRenderTarget->BeginDraw();
                     mRenderTarget->PushAxisAlignedClip(&d2dUpdateRect, D2D1_ANTIALIAS_MODE_ALIASED);
@@ -1112,8 +1190,8 @@ void Window::StepHideAnimation()
     if (mWindowSettings.hideAnimationOffset != 0 || mWindowSettings.hideAnimationOffsetX != 0)
     {
         SetWindowPos(this->window, nullptr,
-            int(floorf(mPosition.x + mWindowSettings.hideAnimationOffsetX * eased + 0.5f)),
-            int(floorf(mPosition.y + mWindowSettings.hideAnimationOffset * eased + 0.5f)),
+            int(floorf(mPosition.x + mWindowSettings.hideAnimationOffsetX * mScale * eased + 0.5f)),
+            int(floorf(mPosition.y + mWindowSettings.hideAnimationOffset * mScale * eased + 0.5f)),
             0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
     UpdateShadow();
@@ -1427,8 +1505,8 @@ HRESULT Window::ReCreateDeviceResources()
                     D2D1::RenderTargetProperties(
                         D2D1_RENDER_TARGET_TYPE_DEFAULT,
                         D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
-                        96.0f,
-                        96.0f
+                        96.0f * mScale,
+                        96.0f * mScale
                     ),
                     D2D1::HwndRenderTargetProperties(this->window, D2D1::SizeU((UINT32)mSize.width, (UINT32)mSize.height)),
                     &mRenderTarget
@@ -1436,6 +1514,7 @@ HRESULT Window::ReCreateDeviceResources()
                 if (SUCCEEDED(hr))
                 {
                     mRenderTarget->SetTextAntialiasMode(mWindowSettings.textAntiAliasMode);
+                    mRenderTargetScale = mScale;
                 }
             }
         }
@@ -1591,7 +1670,13 @@ void Window::Repaint(LPCRECT region)
             }
         }
         else {
-            InvalidateRect(this->window, region, TRUE);
+            // Regions come from the content, in layout units.
+            RECT physical;
+            if (region != nullptr)
+            {
+                physical = ToPhysical(region);
+            }
+            InvalidateRect(this->window, region != nullptr ? &physical : nullptr, TRUE);
             if (mActiveLocks.empty())
             {
                 UpdateWindow(this->window);
@@ -1888,7 +1973,8 @@ bool Window::UpdateDWMColor(ARGB newColor)
     if (ret)
     {
         RECT r = { (LONG)drawingArea.left, (LONG)drawingArea.top, (LONG)drawingArea.right, (LONG)drawingArea.bottom };
-        InvalidateRect(this->window, &r, TRUE);
+        RECT physical = ToPhysical(&r);
+        InvalidateRect(this->window, &physical, TRUE);
     }
 
     for (Window *child : this->children)
@@ -1949,6 +2035,14 @@ void Window::SetParent(Window *newParent)
 /// <param name="width">The width to resize the window to.</param>
 /// <param name="height">The height to resize the window to.</param>
 void Window::SetPosition(float x, float y, float width, float height, LPARAM extra) {
+  if (!mIsChild) {
+    // Screen pixels (module code places top-level windows from the screen). Kept as layout
+    // units at the scale of the monitor they land on, so a later scale change re-lays them out.
+    RECT target = { LONG(x), LONG(y), LONG(x + width), LONG(y + height) };
+    const float scale = Scale::ForRect(target);
+    SetPosition(Distance(x / scale), Distance(y / scale), Distance(width / scale), Distance(height / scale), extra);
+    return;
+  }
   SetPosition(Distance(x), Distance(y), Distance(width), Distance(height), extra);
 }
 
@@ -1974,17 +2068,40 @@ void Window::SetPosition(Distance x, Distance y, Distance width, Distance height
 
   // Determine the width and height of the parent
   D2D1_SIZE_F parentSize = D2D1::SizeF(0, 0);
+  D2D1_SIZE_F newSize;
+  D2D1_POINT_2F newPosition;
+  bool scaleChanged = false;
   if (!mIsChild) {
     // TODO(Erik): This should be based on the size of the monitor the window is on.
     MonitorInfo &monitorInfo = nCore::FetchMonitorInfo();
     const MonitorInfo::Monitor &primaryMonitor = monitorInfo.GetMonitor(0);
     parentSize = D2D1::SizeF((FLOAT)primaryMonitor.width, (FLOAT)primaryMonitor.height);
-  } else if (mParent) {
-    parentSize = mParent->mSize;
-  }
 
-  D2D1_SIZE_F newSize = D2D1::SizeF(width.Evaluate(parentSize.width), height.Evaluate(parentSize.height));
-  D2D1_POINT_2F newPosition = D2D1::Point2F(x.Evaluate(parentSize.width), y.Evaluate(parentSize.height));
+    // The theme's pixels are layout units: multiplied by the scale of the monitor the window
+    // lands on. Percentages measure the primary monitor, as before. Evaluated with the
+    // primary monitor's scale first, then again if the window lands on another scale.
+    const POINT origin = { 0, 0 };
+    float scale = Scale::ForMonitor(MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY));
+    for (int pass = 0; pass < 2; ++pass) {
+      newSize = D2D1::SizeF(width.Evaluate(parentSize.width, scale), height.Evaluate(parentSize.height, scale));
+      newPosition = D2D1::Point2F(x.Evaluate(parentSize.width, scale), y.Evaluate(parentSize.height, scale));
+      RECT landed = { LONG(newPosition.x), LONG(newPosition.y),
+        LONG(newPosition.x + newSize.width), LONG(newPosition.y + newSize.height) };
+      const float landedScale = Scale::ForRect(landed);
+      if (landedScale == scale) {
+        break;
+      }
+      scale = landedScale;
+    }
+    scaleChanged = scale != mScale;
+    mScale = scale;
+  } else {
+    if (mParent) {
+      parentSize = mParent->GetLayoutSize();
+    }
+    newSize = D2D1::SizeF(width.Evaluate(parentSize.width), height.Evaluate(parentSize.height));
+    newPosition = D2D1::Point2F(x.Evaluate(parentSize.width), y.Evaluate(parentSize.height));
+  }
 
   //
   bool isResize = newSize.height != mSize.height || newSize.width != mSize.width;
@@ -1997,9 +2114,14 @@ void Window::SetPosition(Distance x, Distance y, Distance width, Distance height
   // Position the window and/or set the backarea.
   if (!mIsChild) {
     SetWindowPos(this->window, 0, int(floorf(mPosition.x + 0.5f)), int(floorf(mPosition.y + 0.5f)), int(mSize.width + 0.5f), int(mSize.height + 0.5f), SWP_NOZORDER | SWP_NOACTIVATE);
-    this->drawingArea = D2D1::RectF(0, 0, mSize.width, mSize.height);
+    // The content is laid out in layout units: Direct2D draws them at 96 * scale DPI.
+    this->drawingArea = D2D1::RectF(0, 0, mSize.width / mScale, mSize.height / mScale);
     if (mRenderTarget) {
       VERIFY_HR(mRenderTarget->Resize(D2D1::SizeU(UINT32(mSize.width + 0.5f), UINT32(mSize.height + 0.5f))));
+      if (mRenderTargetScale != mScale) {
+        mRenderTarget->SetDpi(96.0f * mScale, 96.0f * mScale);
+        mRenderTargetScale = mScale;
+      }
     }
   } else if(mParent) {
     this->drawingArea = D2D1::RectF(
@@ -2021,7 +2143,7 @@ void Window::SetPosition(Distance x, Distance y, Distance width, Distance height
   for (IPainter *painter : this->postPainters) {
     painter->UpdatePosition(this->drawingArea);
   }
-  if (isResize || mIsChild) {
+  if (isResize || mIsChild || scaleChanged) {
     for (Window *child : this->children) {
       child->Move(child->mWindowSettings.x, child->mWindowSettings.y);
     }
@@ -2087,7 +2209,15 @@ void Window::SizeToText(int maxWidth, int maxHeight, int minWidth, int minHeight
     GetDesiredSize(maxWidth, maxHeight, &s);
     s.cx = std::max(s.cx, (long)minWidth);
     s.cy = std::max(s.cy, (long)minHeight);
-    this->SetPosition(mPosition.x, mPosition.y, (float)s.cx, (float)s.cy);
+    if (mIsChild)
+    {
+        this->SetPosition(mPosition.x, mPosition.y, (float)s.cx, (float)s.cy);
+    }
+    else
+    {
+        // The text is measured in layout units; the window's size is in screen pixels.
+        this->SetPosition(mPosition.x, mPosition.y, s.cx * mScale, s.cy * mScale);
+    }
 }
 
 

@@ -179,6 +179,15 @@ public:
     D2D1_POINT_2F const &GetPosition() const;
     D2D1_SIZE_F const &GetSize() const;
 
+    // The UI scale this window draws at (its top-level window's; 1.0 = 100 %). A top-level
+    // window's GetSize/GetPosition are physical pixels; its content (children, text, images,
+    // GetDrawingRect) is in layout units, which Direct2D scales by this.
+    float GetScale() const;
+
+    // The size of this window's content in layout units: the size children measure their
+    // percentages against.
+    D2D1_SIZE_F GetLayoutSize() const;
+
     // Returns the screen-coordinate position of this window.
     void GetScreenRect(LPRECT rect);
 
@@ -363,6 +372,17 @@ protected:
     //
     D2D1_SIZE_F mSize;
     D2D1_POINT_2F mPosition;
+
+private:
+    // Top-level only: the UI scale and the DPI the render target was made for.
+    float mScale = 1.0f;
+    float mRenderTargetScale = 1.0f;
+
+    // Layout units of this window's content to physical pixels of its top-level window,
+    // rounded outwards (for invalidation).
+    RECT ToPhysical(LPCRECT layout) const;
+    // Re-evaluates the position from the stored settings (the scale changed).
+    void ReapplyScale();
 
 private:
     // The child window the mouse is currently over.

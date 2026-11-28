@@ -18,6 +18,8 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Scale.hpp" />
+    <ClInclude Include="ScaleLogic.h" />
     <ClInclude Include="Balloon.hpp">
       <Filter>Drawables</Filter>
     </ClInclude>
