@@ -89,27 +89,7 @@ namespace {
 }
 
 
-std::shared_ptr<const ShapeMask> ShapeMasks::Resized(const ShapeMask &source, int width, int height) {
-  if (width <= 0 || height <= 0 || width > 16384 || height > 16384 || source.width <= 0 || source.height <= 0) {
-    return nullptr;
-  }
-  auto mask = std::make_shared<ShapeMask>();
-  mask->width = width;
-  mask->height = height;
-  mask->key = source.key + L"|" + std::to_wstring(width) + L"x" + std::to_wstring(height);
-  mask->alpha.resize(size_t(width) * height);
-  for (int y = 0; y < height; ++y) {
-    const int sy = std::min(source.height - 1, int((y + 0.5f) * source.height / height));
-    for (int x = 0; x < width; ++x) {
-      const int sx = std::min(source.width - 1, int((x + 0.5f) * source.width / width));
-      mask->alpha[size_t(y) * width + x] = source.alpha[size_t(sy) * source.width + sx];
-    }
-  }
-  return mask;
-}
-
-
-std::shared_ptr<const ShapeMask> ShapeMasks::FromBrush(const BrushSettings &brush, int width, int height) {
+std::shared_ptr<const ShapeMask> ShapeMasks::FromBrush(const BrushSettings &brush, int width, int height, float scale) {
   if (_wcsicmp(brush.brushType, L"Image") != 0 || brush.image == nullptr || brush.image[0] == L'\0' ||
       width <= 0 || height <= 0 || width > 16384 || height > 16384) {
     return nullptr;
@@ -120,7 +100,9 @@ std::shared_ptr<const ShapeMask> ShapeMasks::FromBrush(const BrushSettings &brus
   }
 
   const float pw = float(picture->width), ph = float(picture->height);
-  const float w = float(width), h = float(height);
+  // The layout is worked out in layout units; each screen pixel samples it at its centre.
+  const float unit = scale > 0.0f ? scale : 1.0f;
+  const float w = float(width) / unit, h = float(height) / unit;
   const float opacity = std::max(0.0f, std::min(1.0f, brush.imageOpacity));
   LPCWSTR mode = brush.imageScalingMode;
 
@@ -129,9 +111,9 @@ std::shared_ptr<const ShapeMask> ShapeMasks::FromBrush(const BrushSettings &brus
   mask->height = height;
   mask->alpha.resize(size_t(width) * height);
   WCHAR key[MAX_PATH + 160];
-  StringCchPrintfW(key, _countof(key), L"%s|%s|%.1f,%.1f,%.1f,%.1f|%.3f|%dx%d", brush.image, mode,
+  StringCchPrintfW(key, _countof(key), L"%s|%s|%.1f,%.1f,%.1f,%.1f|%.3f|%dx%d|%.3f", brush.image, mode,
     brush.imageEdges.left, brush.imageEdges.top, brush.imageEdges.right, brush.imageEdges.bottom,
-    opacity, width, height);
+    opacity, width, height, unit);
   mask->key = key;
 
   // Edges: trimmed like Brush::ComputeEdgeData when the window is smaller than the edges.
@@ -150,7 +132,7 @@ std::shared_ptr<const ShapeMask> ShapeMasks::FromBrush(const BrushSettings &brus
 
   for (int y = 0; y < height; ++y) {
     for (int x = 0; x < width; ++x) {
-      const float cx = x + 0.5f, cy = y + 0.5f;
+      const float cx = (x + 0.5f) / unit, cy = (y + 0.5f) / unit;
       float u, v;
       if (_wcsicmp(mode, L"Edges") == 0) {
         u = EdgesSource(cx, w, pw, edges.left, edges.right);

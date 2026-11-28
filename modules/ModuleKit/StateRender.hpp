@@ -301,7 +301,7 @@ public:
         return ret;
     }
 
-    void GetShadowShape(IStateWindowData *windowData, ShadowShape &shape) override
+    void GetShadowShape(IStateWindowData *windowData, ShadowShape &shape, float scale) override
     {
         StateWindowData<StateEnum> *data;
         data = decltype(data)(windowData);
@@ -309,7 +309,7 @@ public:
         shape.layers = state.shadowLayers;
         shape.rect = state.drawingArea.rect;
         shape.radii = state.effectiveCornerRadii;
-        shape.mask = mStates[data->currentState].GetShadowMask(&state);
+        shape.mask = mStates[data->currentState].GetShadowMask(&state, scale);
     }
 
     void UpdateText(IStateWindowData *windowData) override

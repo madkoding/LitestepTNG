@@ -47,12 +47,18 @@ static size_t __cdecl ScaleText(LPCWSTR, UCHAR, LPWSTR*, LPWSTR dest, size_t cch
   const POINT origin = { 0, 0 };
   const int effective = int(Scale::ForMonitor(MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY)) * 100.0f + 0.5f);
   WCHAR text[128];
+  // An LSScale line in the rc files (personal.rc) wins over the menu: say so.
+  WCHAR rc[64] = L"";
+  LiteStep::GetRCString(L"LSScale", rc, L"", _countof(rc));
+  bool rcAuto = false;
+  int rcPercent = 0;
+  const LPCWSTR fromRc = ScaleLogic::ParseScale(rc, rcAuto, rcPercent) ? L" [LSScale]" : L"";
   if (isAuto) {
     WCHAR label[64];
     LiteStep::GetRCString(L"TxtScaleAuto", label, L"Automatic", _countof(label));
-    StringCchPrintfW(text, _countof(text), L"%s (%d %%)", label, effective);
+    StringCchPrintfW(text, _countof(text), L"%s (%d %%)%s", label, effective, fromRc);
   } else {
-    StringCchPrintfW(text, _countof(text), L"%d %%", effective);
+    StringCchPrintfW(text, _countof(text), L"%d %%%s", effective, fromRc);
   }
   StringCchCopyW(dest, cchDest, text);
   return wcslen(dest);

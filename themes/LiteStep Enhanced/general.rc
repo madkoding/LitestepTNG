@@ -7,8 +7,11 @@ LiteStepVersion "0.25.0"
 ; username...). Implementada en el source (ModuleKit). Pon false para desactivar.
 TextUppercase true
 ; Escala de la interfaz (menu > Escala): las imagenes pixel-art se amplian pixel a pixel
-; (nitidas) en escalas enteras como 200 %; en 125-175 % se suavizan.
+; (nitidas) en escalas enteras como 200 %; en 150 % casi sin suavizado.
 ImageInterpolation Auto
+; El pixel-art y la fuente pixel solo se ven bien en pasos de 50 %: 125 % se dibuja a 150 %
+; y 175 % a 200 % (a 1,25 cada pixel del arte mide pixel y cuarto y se deforma).
+LSScaleStep 50
 
 MMDir  "$LiteStepDir$themes\$ThemeName$\"
 MMImg  "$LiteStepDir$themes\$ThemeName$\images\"

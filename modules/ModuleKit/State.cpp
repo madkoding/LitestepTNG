@@ -466,11 +466,13 @@ void State::SetTextOffsets(float left, float top, float right, float bottom) {
 }
 
 
-std::shared_ptr<const ShapeMask> State::GetShadowMask(const WindowData *windowData) const {
+std::shared_ptr<const ShapeMask> State::GetShadowMask(const WindowData *windowData, float scale) const {
+  // In screen pixels: the drawing area (layout units) times the UI scale.
   const D2D1_RECT_F &rect = windowData->drawingArea.rect;
-  const int width = int(std::ceil(rect.right - rect.left)), height = int(std::ceil(rect.bottom - rect.top));
-  if (!mShadowMask || mShadowMask->width != width || mShadowMask->height != height) {
-    mShadowMask = ShapeMasks::FromBrush(mStateSettings.brushSettings[BrushType::Background], width, height);
+  const int width = int(std::ceil((rect.right - rect.left) * scale)), height = int(std::ceil((rect.bottom - rect.top) * scale));
+  if (!mShadowMask || mShadowMask->width != width || mShadowMask->height != height || mShadowMaskScale != scale) {
+    mShadowMask = ShapeMasks::FromBrush(mStateSettings.brushSettings[BrushType::Background], width, height, scale);
+    mShadowMaskScale = scale;
   }
   return mShadowMask;
 }

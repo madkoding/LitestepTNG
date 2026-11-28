@@ -886,6 +886,16 @@ LRESULT WINAPI Window::HandleMessage(HWND window, UINT msg, WPARAM wParam, LPARA
 
         int xPos = GET_X_LPARAM(lParam);
         int yPos = GET_Y_LPARAM(lParam);
+        if (msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL)
+        {
+            // Screen coordinates: find the child under them in layout units (the message
+            // itself is passed on unchanged).
+            POINT point = { xPos, yPos };
+            ScreenToClient(window, &point);
+            const float scale = GetScale();
+            xPos = int(floorf(point.x / scale));
+            yPos = int(floorf(point.y / scale));
+        }
         MessageHandler *handler = nullptr;
 
         if (mCaptureHandler == nullptr)
@@ -1162,7 +1172,7 @@ void Window::UpdateShadow()
         return;
     }
     ShadowShape shape;
-    mStateRender->GetShadowShape(mWindowData, shape);
+    mStateRender->GetShadowShape(mWindowData, shape, mScale);
     if (shape.layers.empty() && !mShadow)
     {
         return;
@@ -1183,18 +1193,6 @@ void Window::UpdateShadow()
             layer.offsetY *= s;
             layer.blurRadius *= s;
             layer.spread *= s;
-        }
-        if (shape.mask)
-        {
-            const int width = int(std::ceil(shape.rect.right - shape.rect.left));
-            const int height = int(std::ceil(shape.rect.bottom - shape.rect.top));
-            if (mShadowMaskSource != shape.mask || !mShadowMaskScaled ||
-                mShadowMaskScaled->width != width || mShadowMaskScaled->height != height)
-            {
-                mShadowMaskSource = shape.mask;
-                mShadowMaskScaled = ShapeMasks::Resized(*shape.mask, width, height);
-            }
-            shape.mask = mShadowMaskScaled;
         }
     }
     if (!mShadow)

@@ -113,6 +113,8 @@ private:
     bool sized;
     // The UI scale Size() worked for.
     float mSizedScale = 0.0f;
+    // Where it was last asked to open, in screen pixels.
+    RECT mOpenRect = { 0, 0, 1, 1 };
 
     // The currently open child, or NULL
     Popup* openChild;
