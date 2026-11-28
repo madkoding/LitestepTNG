@@ -469,8 +469,12 @@ Spec and plan: `docs\superpowers\specs\2026-11-28-hidpi-scale-design.md`,
   100 % identical to the pre-branch baseline; 150 % and 200 %: bars, tray, taskbar copies,
   popups, notifications, OSD, desktop icons scaled and placed, smoke test passing at 200 %,
   a posted click landing on the scaled tray icon; mixed scales through `ScaleTestDpi` (above).
-  A window dragged by the user across monitors of different scales goes through the same
-  `WM_DPICHANGED` path (checked above with a real scale change).
+  Moving across monitors of different scales (right monitor really at 125 %): Frames, whose bar
+  follows another program's window, went 31 -> 38 px high when `charmap` was moved there and
+  back to 31 on the primary. A fixed LSScale (150 %) ignored the Windows change, as it should.
+  LiteStep's own bars cannot be dragged; moved from another process with `SetWindowPos` they get
+  no `WM_DPICHANGED` (per-monitor v1 awareness only sends it for user moves) and keep their
+  scale until LiteStep places them again (a theme-placed bar refuses the move).
 - **Windows' scale changes at run time** (`WM_DPICHANGED`, also what a window gets when dragged
   to a monitor of another scale): `Window` re-reads the scale settings (`Scale::Reload`) and
   lays out again. A window placed from the theme re-evaluates its settings; a window a module
