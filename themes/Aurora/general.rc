@@ -27,6 +27,32 @@ FadeTime        140
 LSPaletteWatch true
 
 ; ------------------------------------------------------------------------------
+;  Windows of other programs (Tiling.dll)
+; ------------------------------------------------------------------------------
+; An outline in the wallpaper's colour around the active window.
+TilingBorder true
+TilingBorderColor $WallpaperAccent$
+TilingBorderWidth 2
+TilingBorderRadius 8
+
+; Tiling is off until you ask for it (Ctrl+Alt+T): windows then share the screen without
+; overlapping, with the same gaps the islands have. "TilingEnabled true" in personal.rc
+; starts with it on; *TilingRule lines there keep a program out (see Tiling\ModuleEntry.cpp).
+TilingEnabled false
+TilingLayout Dwindle
+TilingRatio 55
+TilingOuterGap $IslandMargin$
+TilingInnerGap $IslandMargin$
+*HotKey CTRLALT T      !TilingToggle
+*HotKey CTRLALT L      !TilingLayout next
+*HotKey CTRLALT F      !TilingFloat
+*HotKey CTRLALT RETURN !TilingSwap master
+*HotKey CTRLALT J      !TilingFocus next
+*HotKey CTRLALT K      !TilingFocus prev
+*HotKey CTRLALT OEM_PLUS  !TilingRatio +5
+*HotKey CTRLALT OEM_MINUS !TilingRatio -5
+
+; ------------------------------------------------------------------------------
 ;  Modulos  (VWM.dll es un stub vacio y Panels no se usa: no se cargan)
 ; ------------------------------------------------------------------------------
 LoadModule $LiteStepDir$Core.dll
@@ -41,6 +67,7 @@ LoadModule $LiteStepDir$StartMenu.dll
 LoadModule $LiteStepDir$Notify.dll
 LoadModule $LiteStepDir$OSD.dll
 LoadModule $LiteStepDir$Launcher.dll
+LoadModule $LiteStepDir$Tiling.dll
 
 ; ------------------------------------------------------------------------------
 ;  Escritorio
