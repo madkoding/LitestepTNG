@@ -1047,16 +1047,26 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
   Explorer the desktop is Explorer's and the setting does nothing (putting a window behind
   Explorer's icons was not attempted: see §3 on its desktop view). The other monitors keep the
   picture, which also shows on the primary one until the video starts and if it cannot be played.
-  - `VideoPlayer.{h,cpp}` uses Windows' Media Engine (`IMFMediaEngine`, Media Foundation) drawing
-    into a child window (`MF_MEDIA_ENGINE_PLAYBACK_HWND`). It depends on nothing of LiteStep:
+  - `VideoPlayer.{h,cpp}` uses Windows' Media Engine (`IMFMediaEngine`, Media Foundation) in
+    **frame-server mode**: the engine decodes into Direct3D 11 textures (its own device, on the
+    adapter that drives the area's monitor, multithread-protected, shared through an
+    `IMFDXGIDeviceManager`), and a thread of the player waits on `DwmFlush`, asks
+    `OnVideoStreamTick` for a new frame and copies it with `TransferVideoFrame` into a
+    **bit-block** swap chain (`DXGI_SWAP_EFFECT_DISCARD`) of a child window: the part of the
+    picture that covers the area (`VideoLogic::Cover`, std-only, `test_video_logic.py`), as
+    Windows' "Fill" does with a picture. It depends on nothing of LiteStep:
     `tools\tests\manual\video-player.ps1` builds it with `video-player-harness.cpp` (cl.exe) and
     plays a file, or an ffmpeg test pattern, in a small window that does not take the keyboard.
-  - **The engine does not follow its window.** It keeps drawing where the window was when the
-    engine was created, the whole picture letterboxed; a larger window moved under the area
-    only shifted that (seen in the harness's screenshot). The player tells it what to draw and
-    where with `IMFMediaEngineEx::UpdateVideoStream`: the part of the picture that covers the
-    area (`VideoLogic::Cover`, std-only, `test_video_logic.py`) over the whole surface, as
-    Windows' "Fill" does with a picture. It works in window mode too.
+  - **Why not the engine's window mode** (`MF_MEDIA_ENGINE_PLAYBACK_HWND`, the first version):
+    the user saw black flicker, growing over time, on the NVIDIA card, while 28 minutes of pixel
+    sampling and the engine's event log (no error) showed nothing. A screen capture reads DWM's
+    composed frame; the engine's flip-model swap chain can be put on a hardware overlay plane
+    (MPO), mixed later by the display hardware, under LiteStep's translucent icon layer. A
+    bit-block swap chain is never given an overlay plane. Do not go back to window mode or to
+    a flip-model swap chain for the video. (Window mode also kept drawing where the window was
+    when the engine was created, until told otherwise with `UpdateVideoStream`.)
+  - The surface validates its `WM_PAINT` and asks the thread to present the current frame again
+    (a paused video would stay unpainted after an invalidation).
   - The engine reports from its own threads: the events are posted to the host window
     (`VideoNotify`). Media Foundation may still hold that object when the module is unloaded,
     so `Wallpaper.dll` is pinned from the first video on.
