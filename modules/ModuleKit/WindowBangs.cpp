@@ -65,12 +65,28 @@ void WindowBangs::UnRegister(LPCTSTR prefix) {
 
 
 /// <summary>
+/// The window named by the first token of a bang's arguments, or null. (Looking up the
+/// arguments as they come failed for a name followed by a space or written in quotes, as
+/// a bang run from a command line or from another bang's quoted text arrives.)
+/// </summary>
+static Window *TargetOf(LPCTSTR args) {
+    TCHAR name[MAX_RCCOMMAND];
+    LPTSTR tokens[] = { name };
+    if (!args || LiteStep::CommandTokenize(args, tokens, _countof(tokens), nullptr) < 1) {
+        return nullptr;
+    }
+    return WindowBangs::drawableFinder ? WindowBangs::drawableFinder(name) : nullptr;
+}
+
+
+/// <summary>
 /// Hides the window.
 /// </summary>
 void WindowBangs::Hide(HWND, LPCTSTR args) {
-    Window* drawable = drawableFinder(args);
+    Window* drawable = TargetOf(args);
     if (drawable != nullptr) {
-        drawable->Hide();
+        // With its exit animation, when it has one (HideAnimationDuration).
+        drawable->HideAnimated(nullptr);
     }
 }
 
@@ -80,8 +96,8 @@ void WindowBangs::Hide(HWND, LPCTSTR args) {
 /// </summary>
 void WindowBangs::Show(HWND, LPCTSTR args)
 {
-    Window* drawable = drawableFinder(args);
-    if (drawable != nullptr)
+    Window* drawable = TargetOf(args);
+    if (drawable != nullptr && !drawable->WasJustDismissed())
     {
         drawable->Show();
         if (drawable->IsChild())
@@ -96,11 +112,13 @@ void WindowBangs::Show(HWND, LPCTSTR args)
 /// Shows the window.
 /// </summary>
 void WindowBangs::Toggle(HWND, LPCTSTR args) {
-  Window* drawable = drawableFinder(args);
+  Window* drawable = TargetOf(args);
   if (drawable != nullptr) {
     if (drawable->IsVisible())
-      drawable->Hide();
-    else
+      drawable->HideAnimated(nullptr);
+    else if (!drawable->WasJustDismissed())
+      // (A press outside a DismissOnClickOutside panel has just hidden it: when that
+      // press was on the button that toggles the panel, the release ends here.)
       drawable->Show();
     if (drawable->IsChild()) {
       drawable->Repaint();

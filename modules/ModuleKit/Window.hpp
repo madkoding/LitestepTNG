@@ -145,6 +145,8 @@ public:
     // Adds custom painters
     PAINTER AddPrePainter(IPainter *painter);
     PAINTER AddPostPainter(IPainter *painter);
+    // Takes a painter off this window (whoever added it deletes it afterwards).
+    void RemovePainter(IPainter *painter);
 
     // Stops a timer.
     void ClearCallbackTimer(UINT_PTR);
@@ -278,6 +280,13 @@ public:
 
     // Stops the frames requested by the handler.
     void StopFrames(MessageHandler *handler);
+
+    // <Prefix>DismissOnClickOutside true (top-level windows; default false): while the
+    // window is shown, a mouse button pressed anywhere outside it hides it (with its exit
+    // animation). For panels opened from a button. True for a moment after such a
+    // dismissal: the press that closed the panel may be on the button that toggles it,
+    // and its release must not open the panel again.
+    bool WasJustDismissed() const;
 
     // Set by the state render while this window fades from one state's look to another
     // (TransitionDuration): the window is then repainted on every frame.
@@ -474,6 +483,11 @@ private:
     // A child animated during the last paint, so the next frame must repaint.
     bool mChildAnimating = false;
     bool mStateTransitioning = false;
+
+    // DismissOnClickOutside (see WasJustDismissed).
+    bool mDismissOnClickOutside = false;
+    ULONGLONG mDismissedAt = 0;
+    void WatchForOutsideClicks(bool watch);
     // Handlers that asked for frames with RequestFrames.
     std::set<MessageHandler*> mFrameHandlers;
     bool mFrameSubscribed = false;

@@ -1,0 +1,190 @@
+; ==============================================================================
+;  Aurora - the control centre: a panel over the clock with the month, the volume,
+;  what the machine is doing and the music.
+;
+;  Open and close it:  !nLabelToggle ControlCenter   (the clock island does)
+;  It closes by itself on a click anywhere else (DismissOnClickOutside).
+;
+;  Everything in it is an nLabel:
+;    <Label>Calendar true            the current month
+;    <Label>Slider Volume            a slider (its knob is another label)
+;    <Label>Meter "[CPU]"            a number as a Bar, a Graph or a Ring
+; ==============================================================================
+*nLabel ControlCenter
+ControlCenterGroup AuroraPanel
+ControlCenterX 100%-348
+ControlCenterY 100%-456
+ControlCenterWidth 340
+ControlCenterHeight 400
+ControlCenterHidden true
+ControlCenterText ""
+ControlCenterDismissOnClickOutside true
+ControlCenterShowAnimationDuration 180
+ControlCenterShowAnimationOffset 14
+ControlCenterHideAnimationDuration 140
+ControlCenterHideAnimationOffset 14
+*ControlCenterOverlayLabel CCMonth CCCalendar CCVolumeIcon CCVolume CCVolumeText CCCpu CCRam CCGpu CCCpuName CCRamName CCGpuName CCSong CCPrev CCPlay CCNext
+
+; --- the month ---
+CCMonthGroup AuroraInnerText
+CCMonthX 20
+CCMonthY 14
+CCMonthWidth 300
+CCMonthHeight 24
+CCMonthFont "Segoe UI Semibold"
+CCMonthFontSize 14
+CCMonthTextAlign Left
+CCMonthText "[Time('%B %Y')]"
+
+CCCalendarColor #00000000
+CCCalendarX 14
+CCCalendarY 46
+CCCalendarWidth 312
+CCCalendarHeight 196
+CCCalendarText ""
+CCCalendarCalendar true
+CCCalendarCalendarFont $UIFont$
+CCCalendarCalendarFontSize 11
+CCCalendarCalendarColor $TextColor$
+CCCalendarCalendarDimColor SetAlpha(#FFFFFFFF,70)
+CCCalendarCalendarHeaderColor $TextDim$
+CCCalendarCalendarTodayColor $WallpaperAccent$
+CCCalendarCalendarTodayTextColor $WallpaperOnAccent$
+
+; --- the volume: a pill that fills up to the level, with a round knob ---
+CCVolumeIconGroup AuroraChip
+CCVolumeIconX 16
+CCVolumeIconY 252
+CCVolumeIconWidth 28
+CCVolumeIconHeight 28
+CCVolumeIconFontSize 13
+CCVolumeIconText ""
+CCVolumeIconOn LeftClickUp None !Execute [ms-settings:sound]
+
+CCVolumeX 52
+CCVolumeY 258
+CCVolumeWidth 224
+CCVolumeHeight 16
+CCVolumeColor $PanelLine$
+CCVolumeCornerRadiusX 8
+CCVolumeCornerRadiusY 8
+CCVolumeText ""
+CCVolumeSlider Volume
+CCVolumeSliderHandle CCVolumeKnob
+CCVolumeMeter "[Volume]"
+CCVolumeMeterStyle Bar
+CCVolumeMeterColor $WallpaperAccent$
+CCVolumeMeterCornerRadius 8
+CCVolumeMeterInterval 250
+CCVolumeOn WheelUp None !MediaVolume +2
+CCVolumeOn WheelDown None !MediaVolume -2
+*CCVolumeOverlayLabel CCVolumeKnob
+
+CCVolumeKnobX 0
+CCVolumeKnobY 0
+CCVolumeKnobWidth 16
+CCVolumeKnobHeight 16
+CCVolumeKnobColor #FFFFFFFF
+CCVolumeKnobCornerRadiusX 8
+CCVolumeKnobCornerRadiusY 8
+CCVolumeKnobText ""
+CCVolumeKnobClickThrough true
+
+CCVolumeTextGroup AuroraInnerText
+CCVolumeTextX 282
+CCVolumeTextY 252
+CCVolumeTextWidth 44
+CCVolumeTextHeight 28
+CCVolumeTextFontColor $TextDim$
+CCVolumeTextText "[Volume]%"
+
+; --- three rings ---
+CCCpuGroup AuroraRing
+CCCpuX 36
+CCCpuY 294
+CCCpuWidth 60
+CCCpuHeight 60
+CCCpuText "[CPU]%"
+CCCpuMeter "[CPU]"
+
+CCRamGroup AuroraRing
+CCRamX 140
+CCRamY 294
+CCRamWidth 60
+CCRamHeight 60
+CCRamText "[Memory]%"
+CCRamMeter "[Memory]"
+
+CCGpuGroup AuroraRing
+CCGpuX 244
+CCGpuY 294
+CCGpuWidth 60
+CCGpuHeight 60
+CCGpuText "[GPU]%"
+CCGpuMeter "[GPU]"
+
+CCCpuNameGroup AuroraInnerText
+CCCpuNameX 36
+CCCpuNameY 354
+CCCpuNameWidth 60
+CCCpuNameHeight 16
+CCCpuNameFontSize 9
+CCCpuNameFontColor $TextDim$
+CCCpuNameText "CPU"
+
+CCRamNameGroup AuroraInnerText
+CCRamNameX 140
+CCRamNameY 354
+CCRamNameWidth 60
+CCRamNameHeight 16
+CCRamNameFontSize 9
+CCRamNameFontColor $TextDim$
+CCRamNameText "RAM"
+
+CCGpuNameGroup AuroraInnerText
+CCGpuNameX 244
+CCGpuNameY 354
+CCGpuNameWidth 60
+CCGpuNameHeight 16
+CCGpuNameFontSize 9
+CCGpuNameFontColor $TextDim$
+CCGpuNameText "GPU"
+
+; --- the music ---
+CCSongGroup AuroraInnerText
+CCSongX 20
+CCSongY 372
+CCSongWidth 200
+CCSongHeight 22
+CCSongFontSize 10
+CCSongFontColor $TextDim$
+CCSongTextAlign Left
+CCSongTextEllipsis true
+CCSongText "[NowPlaying]"
+
+CCPrevGroup AuroraChip
+CCPrevX 228
+CCPrevY 370
+CCPrevWidth 30
+CCPrevHeight 24
+CCPrevFontSize 10
+CCPrevText ""
+CCPrevOn LeftClickUp None !MediaPrev
+
+CCPlayGroup AuroraChip
+CCPlayX 260
+CCPlayY 370
+CCPlayWidth 30
+CCPlayHeight 24
+CCPlayFontSize 10
+CCPlayText ""
+CCPlayOn LeftClickUp None !MediaPlayPause
+
+CCNextGroup AuroraChip
+CCNextX 292
+CCNextY 370
+CCNextWidth 30
+CCNextHeight 24
+CCNextFontSize 10
+CCNextText ""
+CCNextOn LeftClickUp None !MediaNext

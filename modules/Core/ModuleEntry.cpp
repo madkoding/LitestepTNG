@@ -215,6 +215,8 @@ static LRESULT WINAPI MainProc(HWND window, UINT message, WPARAM wParam, LPARAM 
       DynamicTextChangeNotification(L"Memory", 0);
       DynamicTextChangeNotification(L"MemoryUsedGB", 0);
       MediaControl::Tick();
+      DynamicTextChangeNotification(L"Volume", 0);
+      DynamicTextChangeNotification(L"TrackPosition", 0);
       DynamicTextChangeNotification(L"GPU", 0);
       DynamicTextChangeNotification(L"VRAM", 0);
       DynamicTextChangeNotification(L"VRAMUsedGB", 0);

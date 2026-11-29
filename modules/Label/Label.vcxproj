@@ -110,10 +110,18 @@
   <PropertyGroup Label="UserMacros" />
   <ItemGroup>
     <ClCompile Include="Label.cpp" />
+    <ClCompile Include="CalendarLogic.cpp" />
+    <ClCompile Include="Meter.cpp" />
+    <ClCompile Include="MonthView.cpp" />
+    <ClCompile Include="MeterLogic.cpp" />
     <ClCompile Include="ModuleEntry.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Label.hpp" />
+    <ClInclude Include="CalendarLogic.h" />
+    <ClInclude Include="Meter.hpp" />
+    <ClInclude Include="MonthView.hpp" />
+    <ClInclude Include="MeterLogic.h" />
     <ClInclude Include="Version.h" />
   </ItemGroup>
   <ItemGroup>

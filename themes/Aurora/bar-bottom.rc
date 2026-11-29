@@ -119,4 +119,6 @@ ClockTimeFontSize 12
 ClockTimeFontColor $TextColor$
 ClockTimeTextVerticalAlign Middle
 ClockTimeText "[Time('%H:%M    %d/%m/%Y')]"
-ClockTimeOn LeftClickUp None !Execute [ms-settings:dateandtime]
+ClockTimeOn LeftClickUp None !nLabelToggle ControlCenter
+ClockTimeOn RightClickUp None !Execute [ms-settings:dateandtime]
+ClockTimeHoverColor $BarHover$

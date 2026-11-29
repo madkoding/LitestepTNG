@@ -347,6 +347,7 @@ Window::~Window() {
   }
 
   if (!mIsChild && this->window) {
+    WatchForOutsideClicks(false);
     FrameClock::Unsubscribe(this->window);
     DestroyWindow(this->window);
   }
@@ -470,6 +471,85 @@ Window::PAINTER Window::AddPostPainter(IPainter* painter) {
   ret->UpdatePosition(this->drawingArea);
 
   return ret;
+}
+
+
+// DismissOnClickOutside: the top-level windows of this module that are shown and want to be
+// hidden by a press outside them, and the mouse hook that exists only while there are any.
+static std::set<HWND> sDismissWindows;
+static HHOOK sDismissHook = nullptr;
+
+static UINT DismissMessage()
+{
+    static UINT message = RegisterWindowMessageW(L"LiteStepTNG.WindowDismiss");
+    return message;
+}
+
+static LRESULT CALLBACK DismissMouseProc(int code, WPARAM wParam, LPARAM lParam)
+{
+    // A low-level hook must return at once: look and post, nothing else.
+    if (code == HC_ACTION && (wParam == WM_LBUTTONDOWN || wParam == WM_RBUTTONDOWN ||
+        wParam == WM_MBUTTONDOWN || wParam == WM_XBUTTONDOWN))
+    {
+        const POINT point = reinterpret_cast<MSLLHOOKSTRUCT*>(lParam)->pt;
+        for (HWND window : sDismissWindows)
+        {
+            RECT rect;
+            if (GetWindowRect(window, &rect) && !PtInRect(&rect, point))
+            {
+                PostMessage(window, DismissMessage(), 0, 0);
+            }
+        }
+    }
+    return CallNextHookEx(nullptr, code, wParam, lParam);
+}
+
+
+/// <summary>
+/// Starts or stops hiding this window on a press outside it.
+/// </summary>
+void Window::WatchForOutsideClicks(bool watch)
+{
+    if (mIsChild || !this->window)
+    {
+        return;
+    }
+    if (watch)
+    {
+        sDismissWindows.insert(this->window);
+        if (!sDismissHook)
+        {
+            sDismissHook = SetWindowsHookExW(WH_MOUSE_LL, DismissMouseProc, GetModuleHandleW(nullptr), 0);
+        }
+    }
+    else
+    {
+        sDismissWindows.erase(this->window);
+        if (sDismissWindows.empty() && sDismissHook)
+        {
+            UnhookWindowsHookEx(sDismissHook);
+            sDismissHook = nullptr;
+        }
+    }
+}
+
+
+/// <summary>
+/// True for a moment after a press outside the window hid it.
+/// </summary>
+bool Window::WasJustDismissed() const
+{
+    return mDismissedAt != 0 && GetTickCount64() - mDismissedAt < 400;
+}
+
+
+/// <summary>
+/// Takes a painter off this window. The window no longer calls it; its owner deletes it.
+/// </summary>
+void Window::RemovePainter(IPainter *painter)
+{
+    this->prePainters.remove(painter);
+    this->postPainters.remove(painter);
 }
 
 
@@ -1273,6 +1353,15 @@ LRESULT WINAPI Window::HandleMessage(HWND window, UINT msg, WPARAM wParam, LPARA
         OnFrame();
         return 0;
     }
+    if (msg == DismissMessage())
+    {
+        if (!mIsChild && mDismissOnClickOutside && IsWindowVisible(this->window))
+        {
+            mDismissedAt = GetTickCount64();
+            HideAnimated(nullptr);
+        }
+        return 0;
+    }
     if (msg == FrameClock::SubscriptionMessage())
     {
         if (wParam)
@@ -1358,6 +1447,7 @@ void Window::Hide()
     this->visible = false;
     if (!mIsChild)
     {
+        WatchForOutsideClicks(false);
         if (mShowAnimating)
         {
             EndShowAnimation();
@@ -1515,6 +1605,7 @@ void Window::Initialize(WindowSettings &windowSettings, IStateRender *stateRende
     // Backdrop (blur behind the window). Off unless the theme asks for it.
     if (!mIsChild)
     {
+        mDismissOnClickOutside = mSettings->GetBool(L"DismissOnClickOutside", false);
         Backdrop::Options backdrop = Backdrop::Load(mSettings, mWindowSettings.blurBehind);
         if (backdrop.kind != Backdrop::Kind::None)
         {
@@ -2516,6 +2607,10 @@ void Window::Show(int nCmdShow)
             BeginShowAnimation();
         }
         ShowWindow(this->window, nCmdShow);
+        if (mDismissOnClickOutside && nCmdShow != SW_HIDE)
+        {
+            WatchForOutsideClicks(true);
+        }
         if (mWindowSettings.alwaysOnTop)
         {
             SetWindowPos(this->window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);

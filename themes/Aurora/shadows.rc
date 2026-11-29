@@ -24,3 +24,6 @@ TrayDockShadowPreset subtle
 TrayDockShadow1OffsetY 4
 TrayDockShadow1Blur 18
 TrayDockShadow1Opacity 0.45
+
+; The control centre floats like a menu.
+AuroraPanelShadowPreset win11

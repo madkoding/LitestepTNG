@@ -26,3 +26,50 @@ AuroraIconButtonPressedFontColor $TextColor$
 ; Text in the UI font on an island.
 AuroraUiTextGroup AuroraIsland
 AuroraUiTextFont $UIFont$
+
+; A panel: a larger translucent surface that opens over the desktop.
+AuroraPanelColor $PanelColor$
+AuroraPanelAlwaysOnTop true
+AuroraPanelBackdrop blur
+AuroraPanelBackdropCorner round
+AuroraPanelCornerRadiusX 8
+AuroraPanelCornerRadiusY 8
+
+; Text inside an island or a panel (a child: no background of its own).
+AuroraInnerTextColor #00000000
+AuroraInnerTextFont $UIFont$
+AuroraInnerTextFontSize 11
+AuroraInnerTextFontColor $TextColor$
+AuroraInnerTextTextAlign Center
+AuroraInnerTextTextVerticalAlign Middle
+
+; A small graph of the last minute with its number over it (<Label>Meter "[CPU]").
+AuroraGraphGroup AuroraInnerText
+AuroraGraphFontSize 10
+AuroraGraphMeterStyle Graph
+AuroraGraphMeterColor $AccentColor$
+AuroraGraphMeterThickness 1.5
+AuroraGraphMeterSamples 46
+AuroraGraphMeterY 6
+AuroraGraphMeterHeight -4
+
+; A ring with its number in the middle.
+AuroraRingGroup AuroraInnerText
+AuroraRingMeterStyle Ring
+AuroraRingMeterColor $AccentColor$
+AuroraRingMeterBackColor $PanelLine$
+AuroraRingMeterThickness 5
+
+; An icon button inside a panel.
+AuroraChipColor #00000000
+AuroraChipFont $IconFont$
+AuroraChipFontSize 12
+AuroraChipFontColor $TextDim$
+AuroraChipTextAlign Center
+AuroraChipTextVerticalAlign Middle
+AuroraChipCornerRadiusX 6
+AuroraChipCornerRadiusY 6
+AuroraChipHoverColor $PanelHover$
+AuroraChipHoverFontColor $TextColor$
+AuroraChipPressedColor $BarPressed$
+AuroraChipTransitionDuration $FadeTime$

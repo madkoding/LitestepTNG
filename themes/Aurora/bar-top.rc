@@ -75,15 +75,41 @@ TopPowerFontSize 13
 TopPowerText ""
 TopPowerOn LeftClickUp None !PopupPower
 
-; What the machine is doing, next to the media buttons.
+; What the machine is doing, next to the media buttons: three graphs of the last
+; 46 seconds, each with its number over it. Click: the task manager.
 *nLabel TopMeters
-TopMetersGroup AuroraUiText
+TopMetersGroup AuroraIsland
 TopMetersX 144
 TopMetersY $IslandMargin$
-TopMetersWidth 300
+TopMetersWidth 306
 TopMetersHeight $IslandHeight$
-TopMetersFontSize 11
-TopMetersFontColor $TextDim$
-TopMetersTextVerticalAlign Middle
-TopMetersText "CPU [CPU]%    RAM [Memory]%    GPU [GPU]%"
+TopMetersText ""
 TopMetersOn LeftClickUp None !Execute [taskmgr.exe]
+*TopMetersOverlayLabel TopCpu TopRam TopGpu
+
+TopCpuGroup AuroraGraph
+TopCpuX 6
+TopCpuY 0
+TopCpuWidth 94
+TopCpuHeight 100%
+TopCpuClickThrough true
+TopCpuText "CPU [CPU]%"
+TopCpuMeter "[CPU]"
+
+TopRamGroup AuroraGraph
+TopRamX 106
+TopRamY 0
+TopRamWidth 94
+TopRamHeight 100%
+TopRamClickThrough true
+TopRamText "RAM [Memory]%"
+TopRamMeter "[Memory]"
+
+TopGpuGroup AuroraGraph
+TopGpuX 206
+TopGpuY 0
+TopGpuWidth 94
+TopGpuHeight 100%
+TopGpuClickThrough true
+TopGpuText "GPU [GPU]%"
+TopGpuMeter "[GPU]"
