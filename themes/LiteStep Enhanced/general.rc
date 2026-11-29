@@ -41,6 +41,12 @@ ReserveScreenBottom 54
 ; Con MAYUS pulsada el clic llega a explorer (su menu contextual normal).
 ; (DesktopRightClick / DesktopMiddleClick: config\hotkeys.rc)
 
+; Fondo animado: este video en bucle, sin sonido, en el monitor principal. Solo cuando
+; LiteStep es el shell de la sesion (con Explorer como shell el escritorio es suyo y esto
+; no hace nada). Se pausa bajo un programa a pantalla completa; !WallpaperVideoPause /
+; !WallpaperVideoPlay a mano. $OneDrive$ es la variable de entorno de ese nombre.
+WallpaperVideo "$OneDrive$\Vídeos\cozy_room_v3_1440p.mp4"
+
 LoadModule $LiteStepDir$Core.dll
 LoadModule $LiteStepDir$VWM.dll
 LoadModule $LiteStepDir$Wallpaper.dll

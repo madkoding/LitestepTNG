@@ -9,7 +9,7 @@
 #     .\tools\deploy.ps1                      # binaries + themes, then restart
 #     .\tools\deploy.ps1 -Modules Core,VWM    # only those module DLLs
 #     .\tools\deploy.ps1 -ThemesOnly          # no binaries
-#     .\tools\deploy.ps1 -Themes Glass        # also installs a theme that is not there yet
+#     .\tools\deploy.ps1 -Themes Aurora       # also installs a theme that is not there yet
 #     .\tools\deploy.ps1 -NoRestart           # copy what is not locked, do not restart
 #
 #  LiteStep is stopped first (its DLLs are locked while it runs) and started again.

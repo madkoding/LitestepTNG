@@ -73,3 +73,12 @@ AuroraChipHoverColor $PanelHover$
 AuroraChipHoverFontColor $TextColor$
 AuroraChipPressedColor $BarPressed$
 AuroraChipTransitionDuration $FadeTime$
+
+; A dot of the LiteStep logo on the start button (bar-bottom.rc).
+AuroraLogoDotColor $AccentColor$
+AuroraLogoDotWidth 6
+AuroraLogoDotHeight 6
+AuroraLogoDotCornerRadiusX 3
+AuroraLogoDotCornerRadiusY 3
+AuroraLogoDotText ""
+AuroraLogoDotClickThrough true

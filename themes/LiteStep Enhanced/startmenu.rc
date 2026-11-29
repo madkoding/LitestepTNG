@@ -1,0 +1,158 @@
+; ==============================================================================
+;  LiteStep Enhanced - the start panel, opened by the MENU button of the top bar
+;  (left click; the right click still opens the classic list, !PopupStartMenu).
+;  The same pieces as Aurora's (themes\Aurora\startmenu.rc) in this theme's skin: the
+;  menus' frame (popupframe.png: dark rail, white header box, cut corner), dark
+;  quickbox.png bars for the search field and the buttons, the pixel font.
+;
+;    search      opens the program launcher (Win+Space does the same)
+;    pinned      the shortcuts in $LiteStepDir$favorites as a grid (<Label>Tiles); pin or
+;                unpin a program with a right click on it in any menu
+;    folders     Documents, Downloads, Settings
+;    footer      the user, the LiteStep menu (themes, scale...), lock, the power menu
+;
+;  Open and close it:  !nLabelToggle MStartPanel. It closes on a click anywhere else
+;  and after anything in it is used (the MMStartItem style hides it).
+; ==============================================================================
+*nLabel MStartPanel
+MStartPanelBrushType Image
+MStartPanelImage "$MMImg$popupframe.png"
+MStartPanelImageScalingMode Edges
+MStartPanelImageEdgesLeft 64
+MStartPanelImageEdgesTop 18
+MStartPanelImageEdgesRight 20
+MStartPanelImageEdgesBottom 18
+MStartPanelColor #00000000
+MStartPanelFont $MMFont$
+MStartPanelFontSize $MMFontSize$
+MStartPanelFontColor #FF000000
+MStartPanelTextAlign Left
+MStartPanelTextVerticalAlign Top
+MStartPanelTextOffsetLeft 68
+MStartPanelTextOffsetTop 5
+MStartPanelText "$USERNAME$"
+MStartPanelTextAntiAliasMode $MMTextAA$
+MStartPanelAlwaysOnTop true
+MStartPanelX 286
+MStartPanelY 50
+MStartPanelWidth 384
+MStartPanelHeight 326
+MStartPanelHidden true
+MStartPanelDismissOnClickOutside true
+MStartPanelShowAnimationDuration 200
+MStartPanelShowAnimationOffset -10
+MStartPanelHideAnimationDuration 140
+MStartPanelHideAnimationOffset -10
+*MStartPanelOverlayLabel MSPSearch MSPPinned MSPTiles MSPDocs MSPDownloads MSPSettings MSPMenu MSPLock MSPPower
+
+; A dark bar that does a thing and then closes the panel.
+MMStartItemBrushType Image
+MMStartItemImage "$MMImg$quickbox.png"
+MMStartItemImageScalingMode Edges
+MMStartItemImageEdgesLeft 12
+MMStartItemImageEdgesTop 0
+MMStartItemImageEdgesRight 4
+MMStartItemImageEdgesBottom 0
+MMStartItemColor #00000000
+MMStartItemFont $MMFont$
+MMStartItemFontSize $MMFontSize$
+MMStartItemFontColor $MMDim$
+MMStartItemHoverFontColor $MMInk$
+MMStartItemTextAlign Center
+MMStartItemTextVerticalAlign Middle
+MMStartItemTransitionDuration 120
+MMStartItemOn LeftClickUp None !nLabelHide MStartPanel
+
+; --- search ---
+MSPSearchGroup MMStartItem
+MSPSearchX 40
+MSPSearchY 26
+MSPSearchWidth 330
+MSPSearchHeight 20
+MSPSearchTextAlign Left
+MSPSearchTextOffsetLeft 16
+MSPSearchText "> $TxtLauncherSearch$"
+MSPSearchOn LeftClickUp None !LauncherShow
+
+; --- pinned ---
+MSPPinnedColor #00000000
+MSPPinnedFont $MMFont$
+MSPPinnedFontSize $MMFontSize$
+MSPPinnedFontColor #FF000000
+MSPPinnedTextVerticalAlign Middle
+MSPPinnedX 42
+MSPPinnedY 52
+MSPPinnedWidth 200
+MSPPinnedHeight 12
+MSPPinnedText "$TxtPinned$"
+
+MSPTilesColor #00000000
+MSPTilesX 40
+MSPTilesY 66
+MSPTilesWidth 330
+MSPTilesHeight 180
+MSPTilesText ""
+MSPTilesTiles "$LiteStepDir$favorites"
+MSPTilesTilesColumns 5
+MSPTilesTilesCellWidth 66
+MSPTilesTilesCellHeight 60
+MSPTilesTilesIconSize 32
+MSPTilesTilesFont $MMFont$
+MSPTilesTilesFontSize $MMFontSize$
+MSPTilesTilesFontColor #FF000000
+MSPTilesTilesHoverColor #4037444D
+MSPTilesTilesCornerRadius 0
+MSPTilesTilesUppercase true
+MSPTilesTilesEmptyText "$TxtNoPinned$"
+MSPTilesTilesLaunchCommand !nLabelHide MStartPanel
+
+; --- folders ---
+MSPDocsGroup MMStartItem
+MSPDocsX 40
+MSPDocsY 254
+MSPDocsWidth 106
+MSPDocsHeight 20
+MSPDocsText "$TxtDocuments$"
+MSPDocsOn LeftClickUp None !Execute [shell:Personal]
+
+MSPDownloadsGroup MMStartItem
+MSPDownloadsX 152
+MSPDownloadsY 254
+MSPDownloadsWidth 106
+MSPDownloadsHeight 20
+MSPDownloadsText "$TxtDownloads$"
+MSPDownloadsOn LeftClickUp None !Execute [shell:Downloads]
+
+MSPSettingsGroup MMStartItem
+MSPSettingsX 264
+MSPSettingsY 254
+MSPSettingsWidth 106
+MSPSettingsHeight 20
+MSPSettingsText "$TxtSettings$"
+MSPSettingsOn LeftClickUp None !Execute [ms-settings:]
+
+; --- footer: the LiteStep menu, lock, power ---
+MSPMenuGroup MMStartItem
+MSPMenuX 40
+MSPMenuY 280
+MSPMenuWidth 106
+MSPMenuHeight 20
+MSPMenuText "LiteStep"
+MSPMenuOn LeftClickUp None !PopupContext
+
+MSPLockGroup MMStartItem
+MSPLockX 152
+MSPLockY 280
+MSPLockWidth 106
+MSPLockHeight 20
+MSPLockText "$TxtLock$"
+MSPLockOn LeftClickUp None !Execute [rundll32.exe user32.dll,LockWorkStation]
+
+; The power menu (sleep, sign out, restart, shut down), not a one-click shutdown.
+MSPPowerGroup MMStartItem
+MSPPowerX 264
+MSPPowerY 280
+MSPPowerWidth 106
+MSPPowerHeight 20
+MSPPowerText "$TxtShutDown$..."
+MSPPowerOn LeftClickUp None !PopupPower

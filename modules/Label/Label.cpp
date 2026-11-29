@@ -7,6 +7,7 @@
 #include "Label.hpp"
 #include "Meter.hpp"
 #include "MonthView.hpp"
+#include "Tiles.hpp"
 
 #include "../ModuleKit/LiteStep.h"
 #include "../ModuleKit/LSModule.hpp"
@@ -73,6 +74,13 @@ Label::~Label() {
     mWindow->RemovePainter(mCalendar);
     delete mCalendar;
   }
+  if (mTilesTimer != 0) {
+    mWindow->ClearCallbackTimer(mTilesTimer);
+  }
+  if (mTiles) {
+    mWindow->RemovePainter(mTiles);
+    delete mTiles;
+  }
   mOverlays.clear();
   gAllLabels.erase(mSettings->GetPrefix());
 }
@@ -88,6 +96,20 @@ Label::~Label() {
 /// <param name="extra">Extra data</param>
 LRESULT WINAPI Label::HandleMessage(HWND window, UINT message, WPARAM wParam, LPARAM lParam, LPVOID extra) {
   UNREFERENCED_PARAMETER(extra);
+
+  if (mTiles) {
+    if (message == WM_TIMER && wParam == mTilesTimer) {
+      mTiles->Refresh(false);
+      return 0;
+    }
+    if ((message == WM_MOUSEMOVE || message == WM_MOUSELEAVE || message == WM_LBUTTONUP) &&
+        mTiles->HandleMouse(message, lParam)) {
+      // A click on a tile: it is the tile's, not the label's.
+      mStateRender.ClearState(States::Pressed, mWindow);
+      mButtonsPressed = 0;
+      return 0;
+    }
+  }
 
   if (mCalendar && message == WM_TIMER && wParam == mCalendarTimer) {
     if (mCalendar->Tick()) {
@@ -153,6 +175,8 @@ void Label::Initalize() {
   mMeterTimer = 0;
   mCalendar = nullptr;
   mCalendarTimer = 0;
+  mTiles = nullptr;
+  mTilesTimer = 0;
 
   gAllLabels.emplace(mSettings->GetPrefix(), this);
     
@@ -173,6 +197,21 @@ void Label::Initalize() {
   InitSlider();
   InitMeter();
   InitCalendar();
+  InitTiles();
+}
+
+
+/// <summary>
+/// Gives the label a grid of shortcuts if "<Prefix>Tiles" names a folder (Tiles.hpp).
+/// </summary>
+void Label::InitTiles() {
+  mTiles = Tiles::Create(mSettings, mWindow);
+  if (!mTiles) {
+    return;
+  }
+  mWindow->AddPrePainter(mTiles);
+  mTiles->Refresh(true);
+  mTilesTimer = mWindow->SetCallbackTimer(2000, this);
 }
 
 

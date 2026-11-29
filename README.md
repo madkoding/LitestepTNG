@@ -41,7 +41,7 @@ is started again.
 
 ## What is in it
 
-- **Themes:** LiteStep Enhanced (default), Glass, Prototype-X and Windows-nModules. Change
+- **Themes:** LiteStep Enhanced (default) and Aurora. Change
   the theme from the menu, or by editing `ThemeName` in `theme-select.rc`.
 - **Languages:** English, Spanish, Portuguese, French, German, Italian, Chinese and
   Japanese, chosen from the Windows display language (`Language` in `personal.rc` forces

@@ -270,11 +270,11 @@ class SwitchAndDeploy(ScratchRunFolder):
         self.assertFalse(os.path.exists(os.path.join(self.run_dir, 'plans', '.replaced-0123.json')))
 
     def test_deploy_themes_only_writes_plans(self):
-        os.makedirs(self.theme_path('Glass'))
+        os.makedirs(self.theme_path('Aurora'))
         run = self.tool('deploy.ps1', '-ThemesOnly', '-NoRestart')
         self.assert_ok(run)
-        self.assertTrue(os.path.isfile(self.theme_path('Glass', 'theme.rc')))
-        self.assertEqual(self.plan('Glass')['theme'], 'Glass')
+        self.assertTrue(os.path.isfile(self.theme_path('Aurora', 'theme.rc')))
+        self.assertEqual(self.plan('Aurora')['theme'], 'Aurora')
 
 
 if __name__ == '__main__':

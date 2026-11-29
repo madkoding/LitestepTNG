@@ -3,7 +3,7 @@
 #
 #     .\tools\switch-theme.ps1                        # lists the themes
 #     .\tools\switch-theme.ps1 "LiteStep Enhanced"    # selects it and restarts
-#     .\tools\switch-theme.ps1 Glass -NoRestart
+#     .\tools\switch-theme.ps1 Aurora -NoRestart
 #
 #  A theme is a folder themes\<Name>\ with a theme.rc. step.rc is only a loader:
 #  it includes theme-select.rc (ThemeName "<Name>") and then that theme's theme.rc.

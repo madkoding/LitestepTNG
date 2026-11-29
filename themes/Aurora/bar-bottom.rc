@@ -8,11 +8,30 @@ StartButtonX 8
 StartButtonY 100%-48
 StartButtonWidth 48
 StartButtonHeight $IslandHeight$
-StartButtonFontSize 20
-StartButtonFontColor $AccentColor$
-StartButtonText ""
-StartButtonOn LeftClickUp None !PopupStartMenu
-StartButtonOn RightClickUp None !PopupContext
+StartButtonText ""
+; Left: the start panel (startmenu.rc). Right: the classic list.
+StartButtonOn LeftClickUp None !nLabelToggle StartPanel
+StartButtonOn RightClickUp None !PopupStartMenu
+; The LiteStep logo: a step of dots, columns of 1, 2 and 3 (6 px, 3 px apart).
+*StartButtonOverlayLabel SBDot1 SBDot2 SBDot3 SBDot4 SBDot5 SBDot6
+SBDot1Group AuroraLogoDot
+SBDot1X 12
+SBDot1Y 26
+SBDot2Group AuroraLogoDot
+SBDot2X 21
+SBDot2Y 17
+SBDot3Group AuroraLogoDot
+SBDot3X 21
+SBDot3Y 26
+SBDot4Group AuroraLogoDot
+SBDot4X 30
+SBDot4Y 8
+SBDot5Group AuroraLogoDot
+SBDot5X 30
+SBDot5Y 17
+SBDot6Group AuroraLogoDot
+SBDot6X 30
+SBDot6Y 26
 
 *nTaskbar TaskbarMain
 TaskbarMainMonitor primary

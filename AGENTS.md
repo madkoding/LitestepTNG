@@ -147,7 +147,7 @@ are the folders under `themes\` whose `theme.json` has `mode` `overlay` (or no `
 ordinal name order; a folder without `theme.json` is skipped with a warning, a `theme.json`
 that is not valid JSON stops the build, and `original-2002\` / `drafts\` inside a theme are
 left out (robocopy `/XD`). Since 2026-11-27 this replaces a hard-coded list; today it
-yields the five themes in the repo (Aurora since 2026-11-29). The script still fails when `theme-select.rc` selects a
+yields the two themes in the repo, LiteStep Enhanced and Aurora (since 2026-11-29). The script still fails when `theme-select.rc` selects a
 theme that does not ship. It produces `dist\LiteStepTNG-<v>-x64.zip` and, with Inno Setup 6
 installed, `dist\LiteStepTNG-<v>-x64-setup.exe` (`installer\LiteStepTNG.iss` only packs the
 staged folder — the list of what ships lives in the script). The installer is per user
@@ -176,7 +176,7 @@ menus, and the std-only logic files compiled with g++ or `zig c++`:
 `litestep\ModuleResolver.cpp`, the OSD, launcher and scale logic, and, through the shared
 helper `tools	ests\cxx_logic.py`, `litestep\ThemeWatchLogic.cpp`, `lsapi\PaletteLogic.cpp`,
 `Label\MeterLogic.cpp` and `CalendarLogic.cpp`, `Tiling\TilingLogic.cpp`,
-`Wallpaper\VideoLogic.cpp`, `Notify\HistoryLogic.cpp`). A clean clone of the branch built
+`Wallpaper\VideoLogic.cpp`, `Notify\HistoryLogic.cpp`, `Label\TilesLogic.cpp`). A clean clone of the branch built
 (22 binaries) on 2026-11-29, with the new `Tiling` project in the solution. The shell itself
 has none: `.\tools\smoke-test.ps1` drives the running shell through its
 bangs and inspects the resulting windows (modules loaded, notifications — only test boxes: `!NotifyClear test` — window frames,
@@ -324,10 +324,19 @@ build, matching the original theme's preview screenshot (1024×768; not part of 
   image-less port attempt is kept as `drafts\first-port.rc`. Neither is deployed.
 - Deployed theme files: **`<run folder>\themes\LiteStep Enhanced\`** (`theme.rc` + area files, `images\`, `sounds\`; see §5 "Theme files").
 - Selected via `theme-select.rc` in the run folder → `ThemeName "LiteStep Enhanced"`, included by
-  `step.rc`. Other themes (Glass, Prototype-X) remain switchable the same way.
+  `step.rc`. Aurora is switchable the same way. (Glass, Prototype-X and Windows-nModules
+  were deleted on 2026-11-29 at the user's request; older notes below still name them.)
 - Loader chain: `step.rc` → `theme-select.rc` (`ThemeName "X"`) → `themes\X\theme.rc`.
 
 ### Layout (matches the preview)
+- **Start panel** (since 2026-11-29, `startmenu.rc`): the **MENU** button opens `MStartPanel`
+  on a left click (the user asked for it in place of the list): search, the pinned programs
+  of `favorites\` as a grid (`<Label>Tiles`, §6), Documents / Downloads / Settings, and a
+  footer with the LiteStep menu (`!PopupContext`, also on a right click on the bar or the
+  desktop), lock and the power menu. Skin: `popupframe.png` in `Edges` as the menus use it
+  (the white header box shows the user's name), `quickbox.png` bars (style `MMStartItem`,
+  which also hides the panel), names in the pixel font in capitals (`TilesUppercase`). A right
+  click on MENU still opens the classic `!PopupStartMenu`.
 - **Top bar:** clock+date (`MClockTime`/`MClockDate`), virtual desktops, **MENU** button
   (`MMenuHit`), username strip (`MUser`, injektion3.png; no text since 2026-11-26), now-playing
   (`MNowPlaying`, green, live), media controls (prev/play/stop/next on `injektion2.png`),
@@ -519,13 +528,13 @@ Roadmap and reasons: `docs\superpowers\specs\2026-11-29-modern-shell-roadmap.md`
 LiteStepTNG at the level of 2026 customised desktops (Hyprland + Quickshell, Seelen UI) **without
 breaking existing configurations**: every key below defaults to off or to the old behaviour, and
 the four older themes are untouched (their `rc_effective.py` dumps are equal before and after).
-The theme that uses all of it is **Aurora** (`themes\Aurora`, built from Glass): floating
+The theme that uses all of it is **Aurora** (`themes\Aurora`, built from the former Glass): floating
 islands 8 px from the edges, each its own window.
 - **Backdrop** (`ModuleKit\Backdrop.cpp`; top-level windows): `<Prefix>Backdrop none|blur|acrylic`,
   `BackdropTint <colour>` (acrylic only), `BackdropCorner none|small|round` (DWM rounds the
   window: 4 / 8 px; pair it with `CornerRadiusX/Y` of the same size so the shadow matches).
   `BlurBehind true`, read and never applied before, now means `Backdrop blur` (only
-  Windows-nModules sets it). It is DWM's accent policy (`user32!SetWindowCompositionAttribute`,
+  the deleted Windows-nModules set it). It is DWM's accent policy (`user32!SetWindowCompositionAttribute`,
   undocumented but what Windows' own flyouts use): the documented `DWMWA_SYSTEMBACKDROP_TYPE`
   wants a framed window and ModuleKit's are bare `WS_POPUP`s. The blur covers the window's whole
   rectangle, so a window with cut corners or a picture with transparent parts shows blur there
@@ -580,6 +589,21 @@ islands 8 px from the edges, each its own window.
   on the button that toggles it, so `Show` and `Toggle` do nothing for 400 ms after such a
   dismissal. Aurora's `ControlCenter` (`widgets.rc`, opened from the clock island): month,
   volume slider with a filled track, CPU / RAM / GPU rings, music.
+- **A grid of shortcuts in a label** (`Label\Tiles.cpp`, `TilesLogic.cpp`; 2026-11-29):
+  `<Label>Tiles "<folder>"` draws the `.lnk` / `.url` / `.appref-ms` files of a folder as icons
+  with their names, in name order (without " - Shortcut" and its translations); a click opens
+  one (`LSExecuteEx`, then `TilesLaunchCommand`). Keys in the header of `Tiles.hpp`. Icons come
+  from the system image list (extra large, jumbo only above 48 px: a program with small icons
+  only comes out of the jumbo list as a 32 px icon in a corner) and are the label's overlays,
+  so such a label has no overlays of its own. The folder is looked at every two seconds
+  (its time changes when a shortcut is added or removed). Aurora's **start panel**
+  (`startmenu.rc`, left click on the start button; right click = the classic
+  `!PopupStartMenu`) shows `$LiteStepDir$favorites` this way, under a search field that opens
+  the launcher, with Documents / Downloads / Settings, the user's name, lock and the power
+  menu (`!PopupPower`, not a one-click shutdown). Every item hides the panel through the style
+  `AuroraStartItem`, whose `On` line adds to each member's. Texts `TxtPinned`, `TxtDocuments`,
+  `TxtDownloads`, `TxtNoPinned`. Checked on screen with ten pinned programs; **not checked**:
+  a click on a tile, the hover, a folder change while it is open, the empty text.
 - **Notification history** (`Notify\ModuleEntry.cpp`, `HistoryLogic.cpp`): nNotify keeps the
   last `NotifyHistorySize` (20) notifications that arrived, newest first, in memory (gone on a
   recycle), and gives them as texts: `[NotifyHistory('1', 'title')]` (fields `app`, `title`,

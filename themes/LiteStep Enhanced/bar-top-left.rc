@@ -78,7 +78,9 @@ MMenuHitX 294
 MMenuHitY 1
 MMenuHitWidth 64
 MMenuHitHeight 18
-MMenuHitOn LeftClickUp None !PopupContext
+; Left: the start panel (startmenu.rc). Right: the classic list. The LiteStep menu
+; (!PopupContext) is a button in the panel and a right click on the bar or the desktop.
+MMenuHitOn LeftClickUp None !nLabelToggle MStartPanel
 MMenuHitOn RightClickUp None !PopupStartMenu
 
 ; Escritorios virtuales (modulo nVWM): los botones 1-4 dibujados en injektion.png
