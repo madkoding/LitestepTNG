@@ -251,6 +251,9 @@ void LauncherWindow::Open() {
   if (mPreviousForeground == window) {
     mPreviousForeground = nullptr;
   }
+  // The box opens under the mouse's monitor, often under the pointer itself.
+  GetCursorPos(&mLastMouse);
+  mClickedTarget.clear();
   // Programs installed or removed since the list was read.
   if (AppIndex::AgeSeconds() > DWORD(std::max(0, mRescanSeconds))) {
     AppIndex::RequestScan();
@@ -447,6 +450,13 @@ void LauncherWindow::OnIndex(LPARAM generation) {
   if (!AppIndex::TakeResult(generation, entries)) {
     return;
   }
+  // What the person has chosen stays chosen: this list arrives on its own, a moment after
+  // the box opened, when they may already have moved down the rows.
+  std::wstring chosen;
+  if (mSelected >= 0 && size_t(mSelected) < mResults.size()) {
+    chosen = mEntries[mResults[mSelected]].target;
+  }
+
   mEntries = std::move(entries);
   mCandidates.clear();
   mCandidates.reserve(mEntries.size());
@@ -456,9 +466,30 @@ void LauncherWindow::OnIndex(LPARAM generation) {
   // The rows point into the old list.
   mResults.clear();
   mIconRequests.clear();
+  mClickedTarget.clear();
   if (mOpen) {
     QueryChanged();
+    for (size_t row = 0; row < mResults.size(); ++row) {
+      if (!chosen.empty() && mEntries[mResults[row]].target == chosen) {
+        SelectRow(int(row));
+        break;
+      }
+    }
   }
+}
+
+
+/// <summary>
+/// The mouse moved over a row: that row is selected, if the pointer really moved.
+/// </summary>
+void LauncherWindow::MouseOverRow(int row) {
+  POINT cursor;
+  GetCursorPos(&cursor);
+  if (cursor.x == mLastMouse.x && cursor.y == mLastMouse.y) {
+    return;
+  }
+  mLastMouse = cursor;
+  SelectRow(row);
 }
 
 
@@ -476,7 +507,25 @@ void LauncherWindow::SelectRow(int row) {
 
 
 void LauncherWindow::StartRowLater(int row) {
-  PostMessageW(gLSModule.GetMessageWindow(), WM_LAUNCHER_START, WPARAM(row), 0);
+  if (!mOpen || row < 0 || size_t(row) >= mResults.size()) {
+    return;
+  }
+  // The program, not the row number: the rows may show something else by the time the
+  // message is handled (a new list arrived, a key was typed).
+  mClickedTarget = mEntries[mResults[row]].target;
+  PostMessageW(gLSModule.GetMessageWindow(), WM_LAUNCHER_START, 0, 0);
+}
+
+
+void LauncherWindow::StartClicked() {
+  const std::wstring clicked = mClickedTarget;
+  mClickedTarget.clear();
+  for (size_t row = 0; !clicked.empty() && row < mResults.size(); ++row) {
+    if (mEntries[mResults[row]].target == clicked) {
+      StartRow(int(row));
+      return;
+    }
+  }
 }
 
 
@@ -619,6 +668,12 @@ LRESULT WINAPI LauncherWindow::HandleMessage(HWND window, UINT message, WPARAM w
 
   case WM_MOUSEACTIVATE:
     return MA_ACTIVATE;
+
+  case WM_CLOSE:
+    // Alt+F4, now that the window has the keyboard: DefWindowProc would destroy the window
+    // and leave the module without its box until the next recycle.
+    Close(true);
+    return 0;
   }
 
   mEventHandler->HandleMessage(window, message, wParam, lParam);

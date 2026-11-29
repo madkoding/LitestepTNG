@@ -64,15 +64,18 @@ public:
   void OnIndex(LPARAM generation);
   void OnIcon(HICON icon, LPARAM requestId);
 
-  // From the rows: the mouse is over one, or one was clicked.
-  void SelectRow(int row);
+  // From the rows: the mouse moved over one, or one was clicked.
+  void MouseOverRow(int row);
   void StartRowLater(int row);
-  void StartRow(int row);
+  // The click that StartRowLater noted (WM_LAUNCHER_START).
+  void StartClicked();
 
 private:
   LRESULT WINAPI HandleMessage(HWND, UINT, WPARAM, LPARAM, LPVOID) override;
 
   void Place();
+  void SelectRow(int row);
+  void StartRow(int row);
   void SetQuery(const std::wstring &query);
   void QueryChanged();
   void RequestIcons();
@@ -94,6 +97,11 @@ private:
   // What the rows show: indexes into mEntries. mSelected is a row, or -1.
   std::vector<size_t> mResults;
   int mSelected;
+  // Where the pointer was when the box opened or the mouse last chose a row: Windows also
+  // sends WM_MOUSEMOVE when a window appears or changes under a pointer that is at rest.
+  POINT mLastMouse;
+  // The program of the row that was clicked, until its WM_LAUNCHER_START arrives.
+  std::wstring mClickedTarget;
 
   // Icons by target, the most recently shown first in mIconOrder; and the requests the
   // worker has not answered yet, by id.
