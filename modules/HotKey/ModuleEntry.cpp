@@ -687,6 +687,17 @@ static LRESULT CALLBACK LowLevelKeyboardProc(int nCode, WPARAM wParam, LPARAM lP
             // LowLevelHooksTimeout (a screen capture or a program start easily does).
             PostMessage(gLSModule.GetMessageWindow(), WM_FALLBACKHOTKEY,
               WPARAM(&entry - gWinFallbackHotkeys.data()), 0);
+            if (normalized == MOD_WIN) {
+              // The key is swallowed, so all Explorer sees is Win going down and up, and it
+              // opens Start when Win is released. A press of an unassigned key in between
+              // tells it Win was used in a combination. (With Shift or Ctrl in the hotkey,
+              // that modifier already did.) Injected keys pass through this hook untouched.
+              INPUT mask[2] = {};
+              mask[0].type = mask[1].type = INPUT_KEYBOARD;
+              mask[0].ki.wVk = mask[1].ki.wVk = 0xE8;
+              mask[1].ki.dwFlags = KEYEVENTF_KEYUP;
+              SendInput(2, mask, sizeof(INPUT));
+            }
           }
           return 1;
         }

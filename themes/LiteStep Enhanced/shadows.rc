@@ -12,6 +12,7 @@ MMMenuShadowPreset win11
 
 ; Notificaciones.
 NotifyBoxShadowPreset win11
+LauncherShadowPreset win11
 
 ; Paneles superiores: la sombra cae hacia el escritorio.
 MBarLeftShadowPreset subtle

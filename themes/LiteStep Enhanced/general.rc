@@ -53,6 +53,7 @@ LoadModule $LiteStepDir$Label.dll
 LoadModule $LiteStepDir$StartMenu.dll
 LoadModule $LiteStepDir$Notify.dll
 LoadModule $LiteStepDir$OSD.dll
+LoadModule $LiteStepDir$Launcher.dll
 LoadModule $LiteStepDir$Frames.dll
 LoadModule $LiteStepDir$Icon.dll
 

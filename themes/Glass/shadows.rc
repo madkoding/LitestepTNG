@@ -9,6 +9,7 @@
 ; Menus y notificaciones flotan, como en Windows 11.
 MenuStyleShadowPreset win11
 NotifyBoxShadowPreset win11
+LauncherShadowPreset win11
 
 ; Barra superior: la sombra cae hacia el escritorio.
 TopBarShadowPreset subtle

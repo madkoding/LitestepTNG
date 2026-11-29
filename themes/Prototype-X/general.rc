@@ -17,6 +17,7 @@ LoadModule $LiteStepDir$Label.dll
 LoadModule $LiteStepDir$StartMenu.dll
 LoadModule $LiteStepDir$Notify.dll
 LoadModule $LiteStepDir$OSD.dll
+LoadModule $LiteStepDir$Launcher.dll
 
 ; ------------------------------------------------------------------------------
 ;  Escritorio: columna izquierda (44 px) y barra superior (26 px) reservadas

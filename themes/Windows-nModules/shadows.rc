@@ -10,6 +10,7 @@
 ; in menus.rc).
 nPopupShadowPreset win11
 NotifyBoxShadowPreset win11
+LauncherShadowPreset win11
 
 ; Top bar: the shadow falls onto the desktop.
 TopBarBackgroundShadowPreset subtle

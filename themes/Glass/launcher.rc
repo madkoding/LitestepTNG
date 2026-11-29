@@ -1,0 +1,74 @@
+; ==============================================================================
+;  Glass - program launcher (Launcher.dll)
+;  Win+Space opens a box in the middle of the screen: type the name of a program,
+;  the list narrows with every key, Enter starts the chosen one, Esc closes.
+;  Try:  !LauncherShow   (close: Esc or !LauncherHide)
+; ==============================================================================
+; Percent of the work area's height above the box.
+LauncherTop 25
+LauncherMaxResults 8
+
+LauncherWidth 420
+LauncherColor #F22B2B2B
+LauncherCornerRadiusX 8
+LauncherCornerRadiusY 8
+LauncherFontColor #00000000
+LauncherShowAnimationDuration 150
+LauncherShowAnimationOffset -8
+LauncherHideAnimationDuration 120
+LauncherHideAnimationOffset -8
+
+; What is typed.
+LauncherInputX 16
+LauncherInputY 6
+LauncherInputWidth 100%-32
+LauncherInputHeight 32
+LauncherInputColor #00000000
+LauncherInputFont $UIFont$
+LauncherInputFontSize 15
+LauncherInputFontColor $TextColor$
+LauncherInputTextAlign Left
+LauncherInputTextVerticalAlign Middle
+; The empty field shows LauncherPlaceholderText, dimmer.
+LauncherInputPlaceholderFontColor $TextDim$
+
+; The caret: a bar after the text. The module sets its X.
+LauncherCaretY 13
+LauncherCaretWidth 1
+LauncherCaretHeight 18
+LauncherCaretColor $TextColor$
+
+; The results: where the first row starts, the height of a row, and what is left
+; under the last one.
+LauncherItemsTop 42
+LauncherItemHeight 32
+LauncherPaddingBottom 6
+LauncherItemX 6
+LauncherItemWidth 100%-12
+LauncherItemColor #00000000
+LauncherItemCornerRadiusX 4
+LauncherItemCornerRadiusY 4
+LauncherItemFont $UIFont$
+LauncherItemFontSize 12
+LauncherItemFontColor $TextColor$
+LauncherItemTextOffsetLeft 36
+LauncherItemTextOffsetRight 8
+LauncherItemTextVerticalAlign Middle
+LauncherItemIconSize 16
+LauncherItemIconX 10
+LauncherItemIconY 8
+; The chosen row (arrows or mouse): the one Enter starts.
+LauncherItemSelectedColor #FF3A3A3A
+LauncherItemSelectedFontColor $TextColor$
+
+; When nothing matches: one row with LauncherEmptyText.
+LauncherEmptyX 6
+LauncherEmptyY 42
+LauncherEmptyWidth 100%-12
+LauncherEmptyHeight 32
+LauncherEmptyColor #00000000
+LauncherEmptyFont $UIFont$
+LauncherEmptyFontSize 12
+LauncherEmptyFontColor $TextDim$
+LauncherEmptyTextAlign Center
+LauncherEmptyTextVerticalAlign Middle

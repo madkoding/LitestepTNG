@@ -16,6 +16,7 @@
       { "name": "Clock", "url": null, "sha256": null },
       { "name": "StartMenu", "url": null, "sha256": null },
       { "name": "Notify", "url": null, "sha256": null },
+      { "name": "Launcher", "url": null, "sha256": null },
       { "name": "VWM", "url": null, "sha256": null },
       { "name": "Calendar", "url": null, "sha256": null },
       { "name": "Panels", "url": null, "sha256": null }

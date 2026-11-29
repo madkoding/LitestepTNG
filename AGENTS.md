@@ -37,6 +37,7 @@ modules/           the nModules module DLLs (see list below)
   External/        third-party (v8, etc.)
   Notify/          nNotify: Windows notifications as boxes on the desktop
   OSD/             nOSD: volume and brightness on-screen display
+  Launcher/        nLauncher: type to find and start a program (Win+Space)
   Frames/          nFrames: skinned frames around other programs' windows (experimental)
   Utilities/       headers shared by modules (WindowActivation.h: forcing the foreground)
 utility/           logger etc.
@@ -162,7 +163,7 @@ menus, and `litestep\ModuleResolver.cpp` compiled with g++ or `zig c++`). The sh
 has none: `.\tools\smoke-test.ps1` drives the running shell through its
 bangs and inspects the resulting windows (modules loaded, notifications — only test boxes: `!NotifyClear test` — window frames,
 sending a window to another desktop); `-IncludeDesktopSwitch` also switches desktops and
-back, which moves the user's windows away for a couple of seconds. Exit code = failed checks.
+back, which moves the user's windows away for a couple of seconds. `-IncludeLauncher` also opens the program launcher, which takes the keyboard for a moment. Exit code = failed checks.
 
 ---
 
@@ -970,6 +971,68 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
   - Verified on screen: keys up/down/mute, a 20-change burst from another process (text ended
     on the final value), brightness +10/-10 on the primary monitor (all three monitors here
     answer DDC/CI), `!Recycle` twice during a brightness burst.
+- **Program launcher (new module `modules/Launcher`, `Launcher.dll`; 2026-11-28):** Win+Space
+  (`*HotKey WIN SPACE !LauncherToggle` in `config\hotkeys.rc`) shows a box in the middle of the
+  monitor under the mouse; typing narrows a list of programs, Up/Down or the mouse choose,
+  Enter or a click starts one, Esc closes. Spec and plan:
+  `docs\superpowers\specs\2026-11-28-launcher-design.md`,
+  `docs\superpowers\plans\2026-11-28-launcher.md`. One top-level window, prefix `Launcher`,
+  with parts `LauncherInput` (state `Placeholder`), `LauncherCaret`, `LauncherItem` (state
+  `Selected`; `IconX|IconY|IconSize`) and `LauncherEmpty`; each theme styles it in its
+  `launcher.rc` (included after `osd.rc`). Bangs `!LauncherToggle|Show|Hide|Rescan`.
+  - **Win+Space and nHotKey.** Windows owns the combination (input language), so it goes
+    through nHotKey's keyboard-hook fallback, which swallows the key. Explorer would then see
+    Win alone and open Start on release: every fallback hotkey before this one had Shift or
+    Ctrl in it, and that second key is what prevented it. `LowLevelKeyboardProc` now injects
+    a press of the unassigned key `0xE8` when the only modifier is Win. The user tried it with
+    real keys in a session shell: the bang ran and nothing else happened. Not tried on top of
+    Explorer, where Start exists.
+  - **It takes the keyboard focus,** which no other ModuleKit window does: it removes
+    `WS_EX_NOACTIVATE` (as popups do), calls `ForceForeground`, and reads `WM_CHAR` /
+    `WM_KEYDOWN` (ModuleKit gives key messages to the child under the mouse *and* to the
+    window's handler, so the parts ignore them). Backspace, Ctrl+Backspace and Ctrl+V arrive as
+    `WM_CHAR` 0x08, 0x7F and 0x16. The caret is a child part moved to the text's measured
+    width (`Window::GetDesiredSize`); there is no cursor movement or selection, and trailing
+    spaces do not move it (DirectWrite does not measure them).
+  - **Closing gives the foreground back** to the window that had it, or, when that is not
+    known (a bang from a command line opens the box while the foreground changes hands, and
+    the first test left the focus on the desktop icons), to the highest visible window of
+    another program (`TopUserWindow`). It closes on Esc, on losing the activation, and on a
+    button press outside it: a `WH_MOUSE_LL` hook that exists only while the box is open, as
+    Popup's. A toggle during the exit animation is applied when it ends (OSD's pattern).
+  - **The list** (`AppIndex.cpp`, a worker thread with its own STA, stopped with
+    `JoinOrAbandon`): the shell's Applications folder as `Popup\ContentLoader.cpp` reads it,
+    without icons; then the Start Menu shortcuts it leaves out (it skips some: three on the
+    development machine, found when the user reported programs missing), compared by the
+    shell's *display* name, since the file is `Character Map.lnk` where the shell and the
+    Applications folder say "Mapa de caracteres" (by file name 41 looked missing); then the
+    run folder's `favorites\` and `games\`. Startup folders are skipped. Read at load and
+    again when the box opens with a list older than `LauncherRescanSeconds` (60). Icons are
+    extracted only for the rows on screen and the last 64 are kept.
+  - **Matching** is `LauncherLogic.cpp`, std-only, tested by `test_launcher_logic.py`: accents
+    folded, every typed word must fit, three tiers (the name starts with it, a word of the
+    name does, the name contains it), then more launches, the shorter name, alphabetical. The
+    box shows `LauncherMaxResults` (8) rows, so the order is what makes a program findable:
+    with the comparator still a stub, "c" showed 8 arbitrary programs of 124. Launch counts:
+    `HKCU\Software\LiteStepTNG\Launcher\Usage`; with nothing typed the box lists what was
+    started most.
+  - **Starting** is `LSExecuteEx` on `shell:AppsFolder\<parsing name>` itself (or on the
+    shortcut's path), not `explorer.exe "shell:AppsFolder\..."` as `!PopupApps` does: in a
+    session shell a new explorer.exe may take the shell window. Checked with Calculator (a
+    Store app) and Character Map; a shortcut deleted after it was listed closes the box and
+    shows no error.
+  - It does not open on a monitor where a fullscreen program is active (it tracks
+    `LM_FULLSCREENACTIVATED` only for that).
+  - **Testing without the keyboard:** `!LauncherShow`, then `WM_CHAR` / `WM_KEYDOWN` posted to
+    the window of class `LSLauncherDrawable` (title `Launcher`), then `!LauncherHide`. The
+    user's own clicks close the box (the hook), so post Enter right after the text: a first
+    attempt waited a second and found the box already closed. Posting `VK_RETURN` starts the
+    selected program. `smoke-test.ps1 -IncludeLauncher` does the harmless part.
+  - Checked in a session shell with LiteStep Enhanced: the above, `!Recycle` with the box
+    open, during the first scan and with icon requests pending (same process), GDI and USER
+    objects bounded by the icon cache. Not checked: the other three themes' skins on screen,
+    a UI scale above 100 %, running on top of Explorer, IME input. Handles rose 20-50 per
+    recycle over seven recycles and were not attributed (five rescans did not move them).
 - **The volume icon (SysTray, `TrayIcon.cpp`):** the tray service loads `stobject.dll`'s
   service object inside litestep, and it adds Windows' legacy icons from DLLs in litestep's own
   process: Bluetooth (`bthprops.cpl`, works) and volume (`SndVolSSO.dll`, whose click handler
