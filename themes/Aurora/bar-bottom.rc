@@ -1,0 +1,122 @@
+; ==============================================================================
+;  BOTTOM   [start] [ ....... tasks ....... ] [ tray ] [ clock ]
+;  Four islands, 8 px from the screen edge and from each other.
+; ==============================================================================
+*nLabel StartButton
+StartButtonGroup AuroraIconButton
+StartButtonX 8
+StartButtonY 100%-48
+StartButtonWidth 48
+StartButtonHeight $IslandHeight$
+StartButtonFontSize 20
+StartButtonFontColor $AccentColor$
+StartButtonText ""
+StartButtonOn LeftClickUp None !PopupStartMenu
+StartButtonOn RightClickUp None !PopupContext
+
+*nTaskbar TaskbarMain
+TaskbarMainMonitor primary
+TaskbarMainX 64
+TaskbarMainY 100%-48
+TaskbarMainWidth 100%-564
+TaskbarMainHeight $IslandHeight$
+TaskbarMainAlwaysOnTop true
+; Con varias pantallas, una copia de la barra en cada una con las ventanas de esa pantalla
+; (esta se queda con las de la principal). Las copias no tienen inicio ni bandeja: ocupan
+; todo el ancho, y reservan su borde de la pantalla (TaskbarMainReserveScreen false para no).
+TaskbarMainEveryMonitor true
+TaskbarMainScreenX 8
+TaskbarMainScreenWidth 100%-16
+TaskbarMainColor $BarColor$
+TaskbarMainBackdrop blur
+TaskbarMainBackdropCorner round
+TaskbarMainCornerRadiusX 8
+TaskbarMainCornerRadiusY 8
+TaskbarMainButtonTransitionDuration $FadeTime$
+TaskbarMainPaddingLeft 4
+TaskbarMainPaddingTop 3
+TaskbarMainPaddingRight 4
+TaskbarMainPaddingBottom 3
+TaskbarMainPrimaryDirection Horizontal
+TaskbarMainStart TopLeft
+TaskbarMainColumnSpacing 4
+TaskbarMainButtonWidth 220
+TaskbarMainButtonMaxWidth 220
+TaskbarMainButtonHeight 34
+TaskbarMainButtonMaxHeight 34
+TaskbarMainButtonColor #00000000
+TaskbarMainButtonCornerRadiusX 6
+TaskbarMainButtonCornerRadiusY 6
+TaskbarMainButtonFont $UIFont$
+TaskbarMainButtonFontSize 12
+TaskbarMainButtonFontColor $TextDim$
+TaskbarMainButtonTextAlign Left
+TaskbarMainButtonTextVerticalAlign Middle
+TaskbarMainButtonTextOffsetLeft 36
+TaskbarMainButtonTextOffsetRight 8
+TaskbarMainButtonIconSize 20
+TaskbarMainButtonIconX 8
+TaskbarMainButtonIconY 7
+TaskbarMainButtonHoverColor $BarHover$
+TaskbarMainButtonHoverFontColor $TextColor$
+TaskbarMainButtonActiveColor $BarPressed$
+TaskbarMainButtonActiveFontColor $TextColor$
+TaskbarMainButtonActiveHoverColor $BarPressed$
+TaskbarMainButtonMinimizedFontColor #FF9A9A9A
+TaskbarMainButtonFlashingColor #FFB06A00
+TaskbarMainOn MiddleClickUp None !Recycle
+; Vistas previas (miniaturas DWM) al pasar sobre una tarea
+TaskbarMainThumbnailAnimate true
+TaskbarMainThumbnailAnimationDuration 160
+TaskbarMainThumbnailShowAnimationDuration 160
+TaskbarMainThumbnailSizeToButton false
+TaskbarMainThumbnailMaxWidth 320
+TaskbarMainThumbnailMaxHeight 200
+TaskbarMainThumbnailDistanceFromButton 8
+TaskbarMainThumbnailOffsetLeft 8
+TaskbarMainThumbnailOffsetTop 8
+TaskbarMainThumbnailOffsetRight 8
+TaskbarMainThumbnailOffsetBottom 8
+TaskbarMainThumbnailColor $PanelColor$
+TaskbarMainThumbnailBackdrop blur
+TaskbarMainThumbnailBackdropCorner round
+TaskbarMainThumbnailOutlineColor $PanelLine$
+TaskbarMainThumbnailOutlineWidth 1
+TaskbarMainThumbnailCornerRadiusX 8
+TaskbarMainThumbnailCornerRadiusY 8
+TaskbarMainThumbnailFontColor #00000000
+
+*nTray TrayDock
+TrayDockX 100%-492
+TrayDockY 100%-48
+TrayDockWidth 320
+TrayDockHeight $IslandHeight$
+TrayDockAlwaysOnTop true
+TrayDockColor $BarColor$
+TrayDockBackdrop blur
+TrayDockBackdropCorner round
+TrayDockCornerRadiusX 8
+TrayDockCornerRadiusY 8
+TrayDockPaddingLeft 8
+TrayDockPaddingTop 10
+TrayDockPaddingRight 8
+TrayDockPaddingBottom 10
+TrayDockStart TopRight
+TrayDockPrimaryDirection Horizontal
+TrayDockColumnSpacing 8
+TrayDockRowSpacing 2
+TrayDockOverflowAction SizeLeft
+TrayDockIconSize 20
+TrayDockOn RightClickUp None !PopupTray
+
+*nLabel ClockTime
+ClockTimeGroup AuroraUiText
+ClockTimeX 100%-164
+ClockTimeY 100%-48
+ClockTimeWidth 156
+ClockTimeHeight $IslandHeight$
+ClockTimeFontSize 12
+ClockTimeFontColor $TextColor$
+ClockTimeTextVerticalAlign Middle
+ClockTimeText "[Time('%H:%M    %d/%m/%Y')]"
+ClockTimeOn LeftClickUp None !Execute [ms-settings:dateandtime]

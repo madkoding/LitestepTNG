@@ -1,0 +1,28 @@
+; ==============================================================================
+;  Aurora - styles. A label takes every key of its style it does not set
+;  itself (<Label>Group <Style>, see Settings.cpp); styles build on each other.
+; ==============================================================================
+
+; An island: a rounded, translucent piece with the desktop blurred behind it.
+AuroraIslandColor $BarColor$
+AuroraIslandAlwaysOnTop true
+AuroraIslandTextAlign Center
+AuroraIslandBackdrop blur
+AuroraIslandBackdropCorner round
+AuroraIslandCornerRadiusX 8
+AuroraIslandCornerRadiusY 8
+AuroraIslandTransitionDuration $FadeTime$
+
+; An icon button (Segoe Fluent Icons glyph): an island that lights up under the mouse.
+AuroraIconButtonGroup AuroraIsland
+AuroraIconButtonFont $IconFont$
+AuroraIconButtonFontColor $TextDim$
+AuroraIconButtonTextVerticalAlign Middle
+AuroraIconButtonHoverColor $BarHover$
+AuroraIconButtonHoverFontColor $TextColor$
+AuroraIconButtonPressedColor $BarPressed$
+AuroraIconButtonPressedFontColor $TextColor$
+
+; Text in the UI font on an island.
+AuroraUiTextGroup AuroraIsland
+AuroraUiTextFont $UIFont$

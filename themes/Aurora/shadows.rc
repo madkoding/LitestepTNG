@@ -1,0 +1,26 @@
+; ==============================================================================
+;  Sombras
+;  <Prefijo>ShadowPreset none|subtle|classic|win11|macos|material|panel|dock|tray
+;  y, capa por capa, <Prefijo>Shadow<N>OffsetX/OffsetY/Blur/Spread/Opacity/Color
+;  (px; cambian la capa N del preset). Cada ventana la proyecta fuera de su
+;  rectangulo (ShadowWindow), siguiendo sus esquinas redondeadas.
+; ==============================================================================
+
+; Menus y notificaciones flotan, como en Windows 11.
+MenuStyleShadowPreset win11
+NotifyBoxShadowPreset win11
+LauncherShadowPreset win11
+
+; The islands float: a soft shadow all around, a little lower than the island.
+AuroraIslandShadowPreset subtle
+AuroraIslandShadow1OffsetY 4
+AuroraIslandShadow1Blur 18
+AuroraIslandShadow1Opacity 0.45
+TaskbarMainShadowPreset subtle
+TaskbarMainShadow1OffsetY 4
+TaskbarMainShadow1Blur 18
+TaskbarMainShadow1Opacity 0.45
+TrayDockShadowPreset subtle
+TrayDockShadow1OffsetY 4
+TrayDockShadow1Blur 18
+TrayDockShadow1Opacity 0.45
