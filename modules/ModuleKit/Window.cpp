@@ -9,6 +9,7 @@
 #include "ErrorHandler.h"
 #include "Factories.h"
 #include "FrameClock.hpp"
+#include "Backdrop.hpp"
 #include "LiteStep.h"
 #include "MessageHandler.hpp"
 #include "Window.hpp"
@@ -1511,6 +1512,16 @@ void Window::Initialize(WindowSettings &windowSettings, IStateRender *stateRende
         }
     }
 
+    // Backdrop (blur behind the window). Off unless the theme asks for it.
+    if (!mIsChild)
+    {
+        Backdrop::Options backdrop = Backdrop::Load(mSettings, mWindowSettings.blurBehind);
+        if (backdrop.kind != Backdrop::Kind::None)
+        {
+            Backdrop::Apply(this->window, backdrop);
+        }
+    }
+
     // Set the text.
     SetText(mWindowSettings.text);
 
@@ -1604,7 +1615,7 @@ void Window::Paint(bool &inAnimation, D2D1_RECT_F *updateRect)
             painter->Paint(mRenderTarget);
         }
 
-        inAnimation |= mAnimating;
+        inAnimation |= mAnimating || mStateTransitioning;
         if (mAnimating && mIsChild)
         {
             Animate();

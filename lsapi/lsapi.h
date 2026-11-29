@@ -170,6 +170,8 @@ extern "C"
     LSAPI BOOL LSAPIInitialize(LPCWSTR pwzLitestepPath, LPCWSTR pwzRcPath);
     LSAPI void LSAPIReloadBangs(void);
     LSAPI void LSAPIReloadSettings(void);
+    // True when the wallpaper is not the one the $Wallpaper...$ variables were made from.
+    LSAPI BOOL LSWallpaperPaletteIsStale(void);
     LSAPI void LSAPISetLitestepWindow(HWND hLitestepWnd);
     LSAPI void LSAPISetCOMFactory(IClassFactory *pFactory);
     LSAPI BOOL InternalExecuteBangCommand(HWND hCaller, LPCWSTR pszCommand, LPCWSTR pwzArgs);

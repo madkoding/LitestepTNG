@@ -129,6 +129,8 @@
     <ClCompile Include="RecoveryMenu.cpp" />
     <ClCompile Include="ShellDesktopTray.cpp" />
     <ClCompile Include="TaskbarListHandler.cpp" />
+    <ClCompile Include="ThemeWatcher.cpp" />
+    <ClCompile Include="ThemeWatchLogic.cpp" />
     <ClCompile Include="TrayNotifyIcon.cpp" />
     <ClCompile Include="TrayService.cpp" />
     <ClCompile Include="Utility.cpp" />
@@ -154,6 +156,8 @@
     <ClInclude Include="Module.h" />
     <ClInclude Include="ModuleManager.h" />
     <ClInclude Include="ModuleResolver.h" />
+    <ClInclude Include="ThemeWatcher.h" />
+    <ClInclude Include="ThemeWatchLogic.h" />
     <ClInclude Include="RecoveryMenu.h" />
     <ClInclude Include="ShellDesktopTray.h" />
     <ClInclude Include="TaskbarListHandler.h" />

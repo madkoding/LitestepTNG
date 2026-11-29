@@ -16,7 +16,11 @@ namespace Easing {
     Quadractic,
     Bounce,
     Elastic,
-    Sine
+    Sine,
+    EaseOut,      // fast start, soft landing (cubic)
+    EaseInOut,    // soft start and landing (cubic)
+    EaseOutExpo,  // very fast start, long soft tail
+    EaseOutBack   // goes a little past the end and settles back
   };
 
   float Transform(float progress, Type easingType);

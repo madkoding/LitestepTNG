@@ -279,6 +279,10 @@ public:
     // Stops the frames requested by the handler.
     void StopFrames(MessageHandler *handler);
 
+    // Set by the state render while this window fades from one state's look to another
+    // (TransitionDuration): the window is then repainted on every frame.
+    void SetStateTransitioning(bool value) { mStateTransitioning = value; }
+
     //
     void SetClickThrough(bool value);
 
@@ -469,6 +473,7 @@ private:
     void OnFrame();
     // A child animated during the last paint, so the next frame must repaint.
     bool mChildAnimating = false;
+    bool mStateTransitioning = false;
     // Handlers that asked for frames with RequestFrames.
     std::set<MessageHandler*> mFrameHandlers;
     bool mFrameSubscribed = false;

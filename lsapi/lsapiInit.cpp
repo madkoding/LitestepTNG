@@ -22,6 +22,7 @@
 #include "lsapiinit.h"
 #include "lsapi.h"
 #include "TaskExecutor.h"
+#include "WallpaperPalette.h"
 #include "../utility/core.hpp"
 #include <time.h>
 #include <algorithm>
@@ -233,6 +234,9 @@ void LSAPIInit::setLitestepVars()
         }
         pSM->SetVariable(L"SystemLanguage", wzCode);
     }
+
+    // Colours taken from the wallpaper ($WallpaperAccent$ ...), for themes that follow it.
+    WallpaperPalette::SetVariables(pSM);
 
     pSM->SetVariable(L"nl", L"\n", true);
     pSM->SetVariable(L"cr", L"\r", true);
