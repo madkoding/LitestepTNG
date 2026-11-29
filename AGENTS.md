@@ -1023,6 +1023,16 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
     shows no error.
   - It does not open on a monitor where a fullscreen program is active (it tracks
     `LM_FULLSCREENACTIVATED` only for that).
+  - **Three ways Enter started the wrong program or the box died** (found by the branch
+    review, reproduced, fixed): Windows sends `WM_MOUSEMOVE` when a window appears or resizes
+    under a pointer at rest, and the box opens under the mouse and resizes on every key, so
+    the row under the pointer took the selection from the first one (a row now selects only
+    when `GetCursorPos` changed); the rescan that starts when the box opens reset the
+    selection to the first row when it landed (the chosen program is now kept across the
+    swap); and `WM_CLOSE` (Alt+F4, possible now that a ModuleKit window has the keyboard)
+    reached `DefWindowProc`, which destroyed the window until the next recycle (it now
+    closes the box). A click notes the program, not the row number. Reproduce each by posting
+    to the box: `WM_MOUSEMOVE` over a row, `!LauncherRescan` after `VK_DOWN`, `WM_CLOSE`.
   - **Testing without the keyboard:** `!LauncherShow`, then `WM_CHAR` / `WM_KEYDOWN` posted to
     the window of class `LSLauncherDrawable` (title `Launcher`), then `!LauncherHide`. The
     user's own clicks close the box (the hook), so post Enter right after the text: a first

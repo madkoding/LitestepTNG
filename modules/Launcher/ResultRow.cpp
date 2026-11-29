@@ -93,7 +93,7 @@ LRESULT WINAPI ResultRow::HandleMessage(HWND window, UINT message, WPARAM wParam
 
   switch (message) {
   case WM_MOUSEMOVE:
-    mBox->SelectRow(mIndex);
+    mBox->MouseOverRow(mIndex);
     break;
 
   case WM_LBUTTONUP:

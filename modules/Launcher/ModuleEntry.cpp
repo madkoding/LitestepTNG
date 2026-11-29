@@ -19,8 +19,9 @@
 // The rows are LauncherItem* (state Selected; IconX, IconY, IconSize), the "nothing matches"
 // row is LauncherEmpty*.
 //
-// What it finds: the shell's Applications folder (classic and Store programs) and the
-// shortcuts in the run folder's favorites\ and games\.
+// What it finds: the shell's Applications folder (classic and Store programs), the Start
+// Menu shortcuts that folder leaves out, and the shortcuts in the run folder's favorites\
+// and games\.
 //
 // Bangs: !LauncherToggle, !LauncherShow, !LauncherHide, !LauncherRescan
 //
@@ -165,7 +166,7 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
 
   case WM_LAUNCHER_START:
     if (sLauncher) {
-      sLauncher->StartRow(int(wParam));
+      sLauncher->StartClicked();
     }
     return 0;
 
