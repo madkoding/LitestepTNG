@@ -113,6 +113,20 @@ out by the compatibility condition.
 Each phase gets its own notes in AGENTS.md when it lands; phases 3 to 5 get their own
 design file before they are built.
 
+## Where it stands (2026-11-29, end of the first pass)
+
+Everything below is on the branch `feat/modern-shell`; the details and what was and was not
+checked are in AGENTS.md (§5 "Modern looks", §6 Tiling and the video wallpaper, §2 the
+downloader).
+
+| Phase | Done | Left |
+|---|---|---|
+| 1. Engine | Theme watch; backdrop | A reload that does not unload the modules (recycle takes about two seconds) |
+| 2. Looks | Backdrop blur / acrylic, state transitions, four easings, wallpaper colours; the theme Aurora | Blur that follows a window's own outline (cut corners); gradients and borders that animate |
+| 3. Widgets | Meters (bar, graph, ring), month view, panels that close on a click outside, Aurora's control centre | A notification history; cover art of the playing track; other months in the month view; a script engine |
+| 4. Windows | A border around the active window; tiling with five layouts, rules and bangs | Tiling tried with real programs; animated moves; per-desktop layouts with nVWM |
+| 5. Ecosystem | `fetch-theme.ps1`; a video wallpaper in a session shell | A real https download and a manifest with real urls; video behind Explorer's icons and on every monitor |
+
 ## Calls made without asking
 
 - Recycle-on-save instead of a true in-place reload: far smaller, and safe.
@@ -121,3 +135,8 @@ design file before they are built.
   wants a framed window, and LiteStep's are bare `WS_POPUP`s. If the call is missing or
   fails, the window is drawn as before.
 - Declarative widgets before any script engine.
+- The downloader is a tool (`tools\fetch-theme.ps1`), not a module: it runs between the plan
+  and the switch, as the other theme tools do.
+- A new theme, Aurora, shows the new looks; the four older themes were left exactly as they
+  were.
+- The video wallpaper only where LiteStep paints the desktop (a session shell).

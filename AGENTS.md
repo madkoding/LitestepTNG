@@ -175,7 +175,8 @@ The tools and the module resolver have unit tests: `python -m unittest discover 
 menus, and the std-only logic files compiled with g++ or `zig c++`:
 `litestep\ModuleResolver.cpp`, the OSD, launcher and scale logic, and, through the shared
 helper `tools	ests\cxx_logic.py`, `litestep\ThemeWatchLogic.cpp`, `lsapi\PaletteLogic.cpp`,
-`Label\MeterLogic.cpp` and `CalendarLogic.cpp`, `Tiling\TilingLogic.cpp`). The shell itself
+`Label\MeterLogic.cpp` and `CalendarLogic.cpp`, `Tiling\TilingLogic.cpp`,
+`Wallpaper\VideoLogic.cpp`). The shell itself
 has none: `.\tools\smoke-test.ps1` drives the running shell through its
 bangs and inspects the resulting windows (modules loaded, notifications — only test boxes: `!NotifyClear test` — window frames,
 sending a window to another desktop); `-IncludeDesktopSwitch` also switches desktops and
@@ -1005,6 +1006,37 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
   `SystemParametersInfo(SPI_SETDESKWALLPAPER, ..., SPIF_UPDATEINIFILE|SPIF_SENDCHANGE)` on a
   worker thread; the old code wrote the registry value and broadcast by hand, which makes
   Explorer redraw nothing. Verify through `SPI_GETDESKWALLPAPER` while switching themes.
+- **A video wallpaper (Wallpaper module; 2026-11-29):** `WallpaperVideo "<file>"` plays the file
+  in a loop, without sound, over the primary monitor. **Only when LiteStep is the session's
+  shell**: it is a child of the `LSDesktopBackground` window, which exists only then; next to
+  Explorer the desktop is Explorer's and the setting does nothing (putting a window behind
+  Explorer's icons was not attempted: see §3 on its desktop view). The other monitors keep the
+  picture, which also shows on the primary one until the video starts and if it cannot be played.
+  - `VideoPlayer.{h,cpp}` uses Windows' Media Engine (`IMFMediaEngine`, Media Foundation) drawing
+    into a child window (`MF_MEDIA_ENGINE_PLAYBACK_HWND`). It depends on nothing of LiteStep:
+    `tools\tests\manual\video-player.ps1` builds it with `video-player-harness.cpp` (cl.exe) and
+    plays a file, or an ffmpeg test pattern, in a small window that does not take the keyboard.
+  - **The engine does not follow its window.** It keeps drawing where the window was when the
+    engine was created, the whole picture letterboxed; a larger window moved under the area
+    only shifted that (seen in the harness's screenshot). The player tells it what to draw and
+    where with `IMFMediaEngineEx::UpdateVideoStream`: the part of the picture that covers the
+    area (`VideoLogic::Cover`, std-only, `test_video_logic.py`) over the whole surface, as
+    Windows' "Fill" does with a picture. It works in window mode too.
+  - The engine reports from its own threads: the events are posted to the host window
+    (`VideoNotify`). Media Foundation may still hold that object when the module is unloaded,
+    so `Wallpaper.dll` is pinned from the first video on.
+  - Both child windows answer `WM_NCHITTEST` with `HTTRANSPARENT`: the desktop under them keeps
+    its right and middle click. The desktop icons (an `OnDesktop` window) stay above the video.
+  - It pauses while a full-screen program covers the primary monitor
+    (`LM_FULLSCREENACTIVATED`); `!WallpaperVideoPause` / `!WallpaperVideoPlay` do it by hand.
+  - For checks from a script, the background window carries the properties `LSVideoState`
+    (state + 1: 1 loading, 2 playing, 3 paused, 4 failed) and `LSVideoMs` (position + 1),
+    refreshed every two seconds while a video exists.
+  - Checked in a session shell with a six second 1280x720 H.264 file: playing and looping,
+    pause and play, two `!Recycle` (same process, playing again), back to the picture when the
+    setting was removed; on screen it covered the primary monitor under the icons and bars.
+    **Not checked**: CPU and GPU cost over time, a file that cannot be decoded, a display
+    change while it plays, other codecs, a primary monitor that is not at 0,0.
 - **Entry/exit animations (ModuleKit):** `<Prefix>ShowAnimationDuration|Offset|OffsetX` (fade
   and slide in when a hidden window is shown) and `<Prefix>HideAnimationDuration|Offset|OffsetX`,
   used by `Window::HideAnimated(done)` (fade and slide out, then hide and call done; without a

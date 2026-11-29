@@ -26,7 +26,14 @@
 LSModule gLSModule(TEXT(MODULE_NAME), TEXT(MODULE_AUTHOR), MakeVersion(MODULE_VERSION));
 
 // The messages we want from the core
-const UINT gLSMessages[] = { LM_GETREVID, LM_REFRESH, 0 };
+const UINT gLSMessages[] = { LM_GETREVID, LM_REFRESH, LM_FULLSCREENACTIVATED,
+  LM_FULLSCREENDEACTIVATED, 0 };
+
+// True when the monitor is the primary one (where the video wallpaper plays).
+static bool IsPrimary(HMONITOR monitor) {
+  MONITORINFO info = { sizeof(info) };
+  return GetMonitorInfoW(monitor, &info) && (info.dwFlags & MONITORINFOF_PRIMARY) != 0;
+}
 
 
 /// <summary>
@@ -42,6 +49,8 @@ EXPORT_CDECL(int) initModuleW(HWND parent, HINSTANCE instance, LPCWSTR /* path *
   Bangs::_Register();
   ThemeWallpaper::Apply();
   DesktopBackground::Create();
+  LiteStep::AddBangCommand(L"!WallpaperVideoPause", [] (HWND, LPCWSTR) { DesktopBackground::PauseVideo(true); });
+  LiteStep::AddBangCommand(L"!WallpaperVideoPlay", [] (HWND, LPCWSTR) { DesktopBackground::PauseVideo(false); });
 
   return 0;
 }
@@ -51,6 +60,8 @@ EXPORT_CDECL(int) initModuleW(HWND parent, HINSTANCE instance, LPCWSTR /* path *
 /// Called by the LiteStep core when this module is about to be unloaded.
 /// </summary>
 void quitModule(HINSTANCE /* instance */) {
+  LiteStep::RemoveBangCommand(L"!WallpaperVideoPause");
+  LiteStep::RemoveBangCommand(L"!WallpaperVideoPlay");
   DesktopBackground::Destroy();
   Bangs::_Unregister();
   gLSModule.DeInitalize();
@@ -77,6 +88,20 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
 
   case LM_REFRESH:
     ThemeWallpaper::Apply();
+    return 0;
+
+  // A video nobody sees is not decoded: it stops while a full-screen program covers the
+  // monitor it plays on.
+  case LM_FULLSCREENACTIVATED:
+    if (IsPrimary((HMONITOR)wParam)) {
+      DesktopBackground::PauseVideo(true);
+    }
+    return 0;
+
+  case LM_FULLSCREENDEACTIVATED:
+    if (IsPrimary((HMONITOR)wParam)) {
+      DesktopBackground::PauseVideo(false);
+    }
     return 0;
   }
   return DefWindowProc(window, message, wParam, lParam);

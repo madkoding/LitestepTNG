@@ -16,6 +16,11 @@ namespace DesktopBackground {
   void Create();
 
   /// <summary>
+  /// Pauses or resumes the video wallpaper (WallpaperVideo), if there is one.
+  /// </summary>
+  void PauseVideo(bool pause);
+
+  /// <summary>
   /// Destroys the background window, if it was created.
   /// </summary>
   void Destroy();
