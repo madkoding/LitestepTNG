@@ -176,7 +176,8 @@ menus, and the std-only logic files compiled with g++ or `zig c++`:
 `litestep\ModuleResolver.cpp`, the OSD, launcher and scale logic, and, through the shared
 helper `tools	ests\cxx_logic.py`, `litestep\ThemeWatchLogic.cpp`, `lsapi\PaletteLogic.cpp`,
 `Label\MeterLogic.cpp` and `CalendarLogic.cpp`, `Tiling\TilingLogic.cpp`,
-`Wallpaper\VideoLogic.cpp`). The shell itself
+`Wallpaper\VideoLogic.cpp`, `Notify\HistoryLogic.cpp`). A clean clone of the branch built
+(22 binaries) on 2026-11-29, with the new `Tiling` project in the solution. The shell itself
 has none: `.\tools\smoke-test.ps1` drives the running shell through its
 bangs and inspects the resulting windows (modules loaded, notifications — only test boxes: `!NotifyClear test` — window frames,
 sending a window to another desktop); `-IncludeDesktopSwitch` also switches desktops and
@@ -577,8 +578,18 @@ islands 8 px from the edges, each its own window.
   hides it, with its exit animation, on a mouse press outside it: one `WH_MOUSE_LL` hook per
   module, installed only while such a window is shown. The press that closes the panel may be
   on the button that toggles it, so `Show` and `Toggle` do nothing for 400 ms after such a
-  dismissal. Aurora's `ControlCenter` (`widgets.rc`): month, volume slider with a filled track,
-  CPU / RAM / GPU rings, music.
+  dismissal. Aurora's `ControlCenter` (`widgets.rc`, opened from the clock island): month,
+  volume slider with a filled track, CPU / RAM / GPU rings, music.
+- **Notification history** (`Notify\ModuleEntry.cpp`, `HistoryLogic.cpp`): nNotify keeps the
+  last `NotifyHistorySize` (20) notifications that arrived, newest first, in memory (gone on a
+  recycle), and gives them as texts: `[NotifyHistory('1', 'title')]` (fields `app`, `title`,
+  `text`, `time`; `'2'` is the one before), `[NotifyCount]`; `!NotifyHistoryClear`. A theme
+  builds its own list from labels: Aurora's `NotifyCenter` (four rows under a bell island).
+  Rows past the last notification are blank. `!NotifyTest` boxes count too.
+- **Two arguments of a text function need a space after the comma**: `[F('a', 'b')]`.
+  `Core\ParsedText.cpp` rejects `[F('a','b')]` and the label then shows the text as written
+  (seen with the first version of the notification centre). Arguments are always in single
+  quotes.
 - **`!<module>Show|Hide|Toggle` take the first token as the window's name.** They used to look up
   the raw argument text, which never matched a name with a trailing space or quotes (as it
   arrives from a command line): `!nLabelHide TopBar` did nothing while `!nLabelSetText` worked.

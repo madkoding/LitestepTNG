@@ -19,19 +19,27 @@
 //                              oldest box from the desktop, Wait keeps new ones hidden
 //                              until there is room
 //
-// Bangs: !NotifyTest ["app" ["title" ["text"]]], !NotifyClear [test]
+//   NotifyHistorySize          how many arrived notifications [NotifyHistory(...)] keeps (20)
+//
+// Bangs: !NotifyTest ["app" ["title" ["text"]]], !NotifyClear [test], !NotifyHistoryClear
+// Texts: [NotifyHistory('<n>', 'app|title|text|time')], [NotifyCount] (see sHistory below)
 //-------------------------------------------------------------------------------------------------
 #include "../ModuleKit/Scale.hpp"
 #include "../ModuleKit/LiteStep.h"
 #include "../ModuleKit/LSModule.hpp"
 
+#include "../CoreCom/Core.h"
+
 #include "AppActivation.hpp"
+#include "HistoryLogic.h"
 #include "Listener.hpp"
 #include "NotificationBox.hpp"
 #include "Version.h"
 
+#include <algorithm>
 #include <memory>
 #include <vector>
+#include <strsafe.h>
 
 #include <mmsystem.h>
 #pragma comment(lib, "winmm.lib")
@@ -122,8 +130,53 @@ static void Relayout() {
 }
 
 
+// What has arrived since the module was loaded, newest first, for a theme's own list:
+//   [NotifyHistory('1', 'title')]   a field (app, title, text, time) of the newest
+//                                  notification; '2' is the one before it, and so on
+//   [NotifyCount]                  how many are kept (NotifyHistorySize, default 20)
+//   !NotifyHistoryClear            forgets them
+// The boxes on the desktop come and go; this list stays until it is cleared or the shell
+// reloads (it is not written anywhere).
+static HistoryLogic::History sHistory(20);
+
+static void HistoryChanged() {
+  nCore::System::DynamicTextChangeNotification(L"NotifyHistory", 2);
+  nCore::System::DynamicTextChangeNotification(L"NotifyCount", 0);
+}
+
+static size_t __cdecl HistoryText(LPCWSTR, UCHAR numArgs, LPWSTR *args, LPWSTR dest, size_t cchDest) {
+  std::wstring value;
+  if (numArgs == 2 && args && args[0] && args[1]) {
+    value = sHistory.Field(HistoryLogic::ParseIndex(args[0]), args[1]);
+  }
+  StringCchCopyW(dest, cchDest, value.c_str());
+  return wcslen(dest);
+}
+
+static size_t __cdecl HistoryCountText(LPCWSTR, UCHAR, LPWSTR*, LPWSTR dest, size_t cchDest) {
+  StringCchPrintfW(dest, cchDest, L"%u", unsigned(sHistory.Count()));
+  return wcslen(dest);
+}
+
+static void RememberToast(const ToastData &data) {
+  HistoryLogic::Entry entry;
+  entry.app = data.app;
+  entry.title = data.title;
+  entry.text = data.body;
+  SYSTEMTIME utc, local;
+  WCHAR time[16] = L"";
+  if (FileTimeToSystemTime(&data.time, &utc) && SystemTimeToTzSpecificLocalTime(nullptr, &utc, &local)) {
+    StringCchPrintfW(time, _countof(time), L"%02u:%02u", unsigned(local.wHour), unsigned(local.wMinute));
+  }
+  entry.time = time;
+  sHistory.Add(entry);
+  HistoryChanged();
+}
+
+
 static void AddBox(const ToastData &data) {
   sBoxes.emplace_back(new NotificationBox(data, sTimeFormat));
+  RememberToast(data);
 }
 
 
@@ -168,6 +221,7 @@ static void LoadSettings() {
   WCHAR overflow[32];
   settings.GetString(L"Overflow", overflow, _countof(overflow), L"DropOldest");
   sOverflowDropsOldest = _wcsicmp(overflow, L"Wait") != 0;
+  sHistory.SetCapacity(size_t((std::max)(1, settings.GetInt(L"HistorySize", 20))));
   settings.GetString(L"Sound", sSound, _countof(sSound), L"");
   settings.GetString(L"TimeFormat", sTimeFormat, _countof(sTimeFormat), L"%d . %m . %Y   %H:%M");
 
@@ -237,6 +291,12 @@ EXPORT_CDECL(int) initModuleW(HWND parent, HINSTANCE instance, LPCWSTR /* path *
 
   LiteStep::AddBangCommand(L"!NotifyTest", TestBang);
   LiteStep::AddBangCommand(L"!NotifyClear", ClearBang);
+  LiteStep::AddBangCommand(L"!NotifyHistoryClear", [] (HWND, LPCWSTR) {
+    sHistory.Clear();
+    HistoryChanged();
+  });
+  nCore::System::RegisterDynamicTextFunction(L"NotifyHistory", 2, HistoryText, true);
+  nCore::System::RegisterDynamicTextFunction(L"NotifyCount", 0, HistoryCountText, true);
 
   return 0;
 }
@@ -347,6 +407,10 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
 EXPORT_CDECL(void) quitModule(HINSTANCE /* instance */) {
   LiteStep::RemoveBangCommand(L"!NotifyTest");
   LiteStep::RemoveBangCommand(L"!NotifyClear");
+  LiteStep::RemoveBangCommand(L"!NotifyHistoryClear");
+  nCore::System::UnRegisterDynamicTextFunction(L"NotifyHistory", 2);
+  nCore::System::UnRegisterDynamicTextFunction(L"NotifyCount", 0);
+  sHistory.Clear();
   Listener::Stop();
   sBoxes.clear();
   sClosing.clear();

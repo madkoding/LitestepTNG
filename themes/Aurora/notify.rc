@@ -20,6 +20,8 @@ NotifyClickDismisses true
 ; When the column is full: DropOldest takes the oldest off the desktop (it stays in
 ; Windows' notification centre); Wait keeps new ones hidden until there is room.
 NotifyOverflow DropOldest
+; How many arrived notifications the notification centre can show (widgets.rc).
+NotifyHistorySize 20
 
 NotifyBoxWidth 320
 NotifyBoxHeight 108

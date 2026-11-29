@@ -123,7 +123,7 @@ downloader).
 |---|---|---|
 | 1. Engine | Theme watch; backdrop | A reload that does not unload the modules (recycle takes about two seconds) |
 | 2. Looks | Backdrop blur / acrylic, state transitions, four easings, wallpaper colours; the theme Aurora | Blur that follows a window's own outline (cut corners); gradients and borders that animate |
-| 3. Widgets | Meters (bar, graph, ring), month view, panels that close on a click outside, Aurora's control centre | A notification history; cover art of the playing track; other months in the month view; a script engine |
+| 3. Widgets | Meters (bar, graph, ring), month view, panels that close on a click outside, a notification history, Aurora's control centre and notification centre | Cover art of the playing track; other months in the month view; a history that survives a reload; a script engine |
 | 4. Windows | A border around the active window; tiling with five layouts, rules and bangs | Tiling tried with real programs; animated moves; per-desktop layouts with nVWM |
 | 5. Ecosystem | `fetch-theme.ps1`; a video wallpaper in a session shell | A real https download and a manifest with real urls; video behind Explorer's icons and on every monitor |
 

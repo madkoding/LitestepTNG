@@ -115,12 +115,14 @@
     </ClCompile>
   </ItemDefinitionGroup>  <ItemGroup>
     <ClCompile Include="AppActivation.cpp" />
+    <ClCompile Include="HistoryLogic.cpp" />
     <ClCompile Include="Listener.cpp" />
     <ClCompile Include="NotificationBox.cpp" />
     <ClCompile Include="ModuleEntry.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="AppActivation.hpp" />
+    <ClInclude Include="HistoryLogic.h" />
     <ClInclude Include="Listener.hpp" />
     <ClInclude Include="NotificationBox.hpp" />
     <ClInclude Include="Version.h" />
