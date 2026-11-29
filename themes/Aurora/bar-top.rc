@@ -1,0 +1,115 @@
+; ==============================================================================
+;  TOP   [<<][>][>>] [cpu ram gpu] ....... date and time ....... [run][settings][power]
+; ==============================================================================
+*nLabel TopBar
+TopBarGroup AuroraUiText
+TopBarX 50%-180
+TopBarY $IslandMargin$
+TopBarWidth 360
+TopBarHeight $IslandHeight$
+TopBarFontSize 12
+TopBarFontColor $TextColor$
+TopBarTextVerticalAlign Middle
+TopBarText "[Time('%A %d %B   %H:%M')]"
+TopBarOn RightClickUp None !PopupContext
+
+*nLabel MediaPrev
+MediaPrevGroup AuroraIconButton
+MediaPrevX 8
+MediaPrevY $IslandMargin$
+MediaPrevWidth 40
+MediaPrevHeight $IslandHeight$
+MediaPrevFontSize 12
+MediaPrevText ""
+MediaPrevOn LeftClickUp None !MediaPrev
+
+*nLabel MediaPlay
+MediaPlayGroup AuroraIconButton
+MediaPlayX 52
+MediaPlayY $IslandMargin$
+MediaPlayWidth 40
+MediaPlayHeight $IslandHeight$
+MediaPlayFontSize 12
+MediaPlayFontColor $TextColor$
+MediaPlayText ""
+MediaPlayOn LeftClickUp None !MediaPlayPause
+
+*nLabel MediaNext
+MediaNextGroup AuroraIconButton
+MediaNextX 96
+MediaNextY $IslandMargin$
+MediaNextWidth 40
+MediaNextHeight $IslandHeight$
+MediaNextFontSize 12
+MediaNextText ""
+MediaNextOn LeftClickUp None !MediaNext
+
+; Botones derechos (no dependen de explorer.exe)
+*nLabel TopRun
+TopRunGroup AuroraIconButton
+TopRunX 100%-136
+TopRunY $IslandMargin$
+TopRunWidth 40
+TopRunHeight $IslandHeight$
+TopRunFontSize 13
+TopRunText ""
+TopRunOn LeftClickUp None !Run
+
+*nLabel TopSettings
+TopSettingsGroup AuroraIconButton
+TopSettingsX 100%-92
+TopSettingsY $IslandMargin$
+TopSettingsWidth 40
+TopSettingsHeight $IslandHeight$
+TopSettingsFontSize 13
+TopSettingsText ""
+TopSettingsOn LeftClickUp None !Execute [ms-settings:]
+
+*nLabel TopPower
+TopPowerGroup AuroraIconButton
+TopPowerX 100%-48
+TopPowerY $IslandMargin$
+TopPowerWidth 40
+TopPowerHeight $IslandHeight$
+TopPowerFontSize 13
+TopPowerText ""
+TopPowerOn LeftClickUp None !PopupPower
+
+; What the machine is doing, next to the media buttons: three graphs of the last
+; 46 seconds, each with its number over it. Click: the task manager.
+*nLabel TopMeters
+TopMetersGroup AuroraIsland
+TopMetersX 144
+TopMetersY $IslandMargin$
+TopMetersWidth 306
+TopMetersHeight $IslandHeight$
+TopMetersText ""
+TopMetersOn LeftClickUp None !Execute [taskmgr.exe]
+*TopMetersOverlayLabel TopCpu TopRam TopGpu
+
+TopCpuGroup AuroraGraph
+TopCpuX 6
+TopCpuY 0
+TopCpuWidth 94
+TopCpuHeight 100%
+TopCpuClickThrough true
+TopCpuText "CPU [CPU]%"
+TopCpuMeter "[CPU]"
+
+TopRamGroup AuroraGraph
+TopRamX 106
+TopRamY 0
+TopRamWidth 94
+TopRamHeight 100%
+TopRamClickThrough true
+TopRamText "RAM [Memory]%"
+TopRamMeter "[Memory]"
+
+TopGpuGroup AuroraGraph
+TopGpuX 206
+TopGpuY 0
+TopGpuWidth 94
+TopGpuHeight 100%
+TopGpuClickThrough true
+TopGpuText "GPU [GPU]%"
+TopGpuMeter "[GPU]"

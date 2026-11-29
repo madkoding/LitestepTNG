@@ -446,6 +446,31 @@ EXPORT_CDECL(int) MediaGetPermille(int what) {
 
 
 /// <summary>
+/// [Volume] and [TrackPosition]: the master volume and how far the playing track is, as a
+/// whole number from 0 to 100 (empty while unknown). For texts and for label meters.
+/// </summary>
+static size_t __cdecl PercentText(int what, LPWSTR dest, size_t cchDest) {
+  const int permille = MediaGetPermille(what);
+  if (permille < 0) {
+    if (cchDest > 0) {
+      dest[0] = L'\0';
+    }
+    return 0;
+  }
+  StringCchPrintfW(dest, cchDest, L"%d", (permille + 5) / 10);
+  return wcslen(dest);
+}
+
+static size_t __cdecl VolumeText(LPCWSTR, UCHAR, LPWSTR*, LPWSTR dest, size_t cchDest) {
+  return PercentText(MEDIA_VOLUME, dest, cchDest);
+}
+
+static size_t __cdecl TrackPositionText(LPCWSTR, UCHAR, LPWSTR*, LPWSTR dest, size_t cchDest) {
+  return PercentText(MEDIA_TRACK, dest, cchDest);
+}
+
+
+/// <summary>
 /// Sets a media quantity from a 0..1000 value. Same "what" as MediaGetPermille.
 /// </summary>
 EXPORT_CDECL(void) MediaSetPermille(int what, int permille) {
@@ -556,6 +581,8 @@ static const LPCWSTR kMediaBangs[] = { L"!MediaPlayPause", L"!MediaPlay", L"!Med
 void MediaControl::Register() {
   RegisterDynamicTextFunction(L"NowPlaying", 0, NowPlaying, true);
   RegisterDynamicTextFunction(L"MediaPlayer", 0, MediaPlayerName, true);
+  RegisterDynamicTextFunction(L"Volume", 0, VolumeText, true);
+  RegisterDynamicTextFunction(L"TrackPosition", 0, TrackPositionText, true);
   LoadPlayers();
 
   sNpRun.store(true);
@@ -603,6 +630,8 @@ void MediaControl::Unregister() {
   }
 
   UnRegisterDynamicTextFunction(L"MediaPlayer", 0);
+  UnRegisterDynamicTextFunction(L"Volume", 0);
+  UnRegisterDynamicTextFunction(L"TrackPosition", 0);
   UnRegisterDynamicTextFunction(L"NowPlaying", 0);
 }
 

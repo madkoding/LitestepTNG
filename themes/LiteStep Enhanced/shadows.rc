@@ -9,6 +9,7 @@
 
 ; Menus (todos los popups usan el estilo MMMenu).
 MMMenuShadowPreset win11
+MStartPanelShadowPreset win11
 
 ; Notificaciones.
 NotifyBoxShadowPreset win11

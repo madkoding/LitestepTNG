@@ -1,0 +1,206 @@
+; ==============================================================================
+;  Aurora - the start panel: a widget over the start button instead of a list.
+;
+;    search          opens the program launcher (Win+Space does the same)
+;    pinned          the shortcuts in $LiteStepDir$favorites, as a grid (<Label>Tiles):
+;                    pin or unpin a program with a right click on it in any menu
+;    folders         Documents, Downloads, Settings
+;    you             the user's name, lock, and the power menu
+;
+;  Open and close it:  !nLabelToggle StartPanel   (left click on the start button; a right
+;  click opens the classic list, !PopupStartMenu). It closes on a click anywhere else,
+;  and after anything in it is used (the AuroraStartItem style hides it).
+; ==============================================================================
+*nLabel StartPanel
+StartPanelGroup AuroraPanel
+StartPanelX 8
+StartPanelY 100%-512
+StartPanelWidth 480
+StartPanelHeight 456
+StartPanelHidden true
+StartPanelText ""
+StartPanelDismissOnClickOutside true
+StartPanelShowAnimationDuration 200
+StartPanelShowAnimationOffset 16
+StartPanelHideAnimationDuration 140
+StartPanelHideAnimationOffset 16
+*StartPanelOverlayLabel SPSearch SPPinnedTitle SPTiles SPDocs SPDownloads SPSettings SPLine SPUser SPLock SPPower
+
+; Something in the panel that does a thing and then closes the panel.
+AuroraStartItemGroup AuroraChip
+AuroraStartItemOn LeftClickUp None !nLabelHide StartPanel
+
+; An icon inside a start item (Segoe Fluent Icons), drawn over it.
+AuroraStartIconColor #00000000
+AuroraStartIconFont $IconFont$
+AuroraStartIconFontSize 13
+AuroraStartIconFontColor $AccentColor$
+AuroraStartIconTextAlign Center
+AuroraStartIconTextVerticalAlign Middle
+AuroraStartIconClickThrough true
+
+; --- search ---
+SPSearchGroup AuroraStartItem
+SPSearchX 16
+SPSearchY 16
+SPSearchWidth 448
+SPSearchHeight 40
+SPSearchColor $PanelLine$
+SPSearchCornerRadiusX 20
+SPSearchCornerRadiusY 20
+SPSearchFont $UIFont$
+SPSearchFontSize 12
+SPSearchFontColor $TextDim$
+SPSearchTextAlign Left
+SPSearchTextOffsetLeft 46
+SPSearchText "$TxtLauncherSearch$"
+SPSearchOn LeftClickUp None !LauncherShow
+*SPSearchOverlayLabel SPSearchIcon
+SPSearchIconGroup AuroraStartIcon
+SPSearchIconX 10
+SPSearchIconY 0
+SPSearchIconWidth 32
+SPSearchIconHeight 40
+SPSearchIconFontColor $TextDim$
+SPSearchIconText ""
+
+; --- pinned ---
+SPPinnedTitleGroup AuroraInnerText
+SPPinnedTitleX 24
+SPPinnedTitleY 70
+SPPinnedTitleWidth 300
+SPPinnedTitleHeight 22
+SPPinnedTitleFont "Segoe UI Semibold"
+SPPinnedTitleFontSize 12
+SPPinnedTitleTextAlign Left
+SPPinnedTitleText "$TxtPinned$"
+
+SPTilesColor #00000000
+SPTilesX 24
+SPTilesY 96
+SPTilesWidth 432
+SPTilesHeight 228
+SPTilesText ""
+SPTilesTiles "$LiteStepDir$favorites"
+SPTilesTilesColumns 6
+SPTilesTilesCellWidth 72
+SPTilesTilesCellHeight 76
+SPTilesTilesIconSize 40
+SPTilesTilesFont $UIFont$
+SPTilesTilesFontSize 10
+SPTilesTilesFontColor $TextColor$
+SPTilesTilesHoverColor $PanelHover$
+SPTilesTilesCornerRadius 8
+SPTilesTilesEmptyText "$TxtNoPinned$"
+SPTilesTilesLaunchCommand !nLabelHide StartPanel
+
+; --- folders ---
+SPDocsGroup AuroraStartItem
+SPDocsX 16
+SPDocsY 336
+SPDocsWidth 144
+SPDocsHeight 38
+SPDocsColor $PanelLine$
+SPDocsFont $UIFont$
+SPDocsFontSize 11
+SPDocsFontColor $TextColor$
+SPDocsTextOffsetLeft 22
+SPDocsText "$TxtDocuments$"
+SPDocsOn LeftClickUp None !Execute [shell:Personal]
+*SPDocsOverlayLabel SPDocsIcon
+SPDocsIconGroup AuroraStartIcon
+SPDocsIconX 8
+SPDocsIconY 0
+SPDocsIconWidth 28
+SPDocsIconHeight 38
+SPDocsIconText ""
+
+SPDownloadsGroup AuroraStartItem
+SPDownloadsX 168
+SPDownloadsY 336
+SPDownloadsWidth 144
+SPDownloadsHeight 38
+SPDownloadsColor $PanelLine$
+SPDownloadsFont $UIFont$
+SPDownloadsFontSize 11
+SPDownloadsFontColor $TextColor$
+SPDownloadsTextOffsetLeft 22
+SPDownloadsText "$TxtDownloads$"
+SPDownloadsOn LeftClickUp None !Execute [shell:Downloads]
+*SPDownloadsOverlayLabel SPDownloadsIcon
+SPDownloadsIconGroup AuroraStartIcon
+SPDownloadsIconX 8
+SPDownloadsIconY 0
+SPDownloadsIconWidth 28
+SPDownloadsIconHeight 38
+SPDownloadsIconText ""
+
+SPSettingsGroup AuroraStartItem
+SPSettingsX 320
+SPSettingsY 336
+SPSettingsWidth 144
+SPSettingsHeight 38
+SPSettingsColor $PanelLine$
+SPSettingsFont $UIFont$
+SPSettingsFontSize 11
+SPSettingsFontColor $TextColor$
+SPSettingsTextOffsetLeft 22
+SPSettingsText "$TxtSettings$"
+SPSettingsOn LeftClickUp None !Execute [ms-settings:]
+*SPSettingsOverlayLabel SPSettingsIcon
+SPSettingsIconGroup AuroraStartIcon
+SPSettingsIconX 8
+SPSettingsIconY 0
+SPSettingsIconWidth 28
+SPSettingsIconHeight 38
+SPSettingsIconText ""
+
+SPLineColor $PanelLine$
+SPLineX 16
+SPLineY 390
+SPLineWidth 448
+SPLineHeight 1
+SPLineText ""
+
+; --- you ---
+SPUserGroup AuroraInnerText
+SPUserX 16
+SPUserY 402
+SPUserWidth 300
+SPUserHeight 40
+SPUserFontSize 12
+SPUserTextAlign Left
+SPUserTextOffsetLeft 40
+SPUserText "$USERNAME$"
+*SPUserOverlayLabel SPUserIcon
+SPUserIconGroup AuroraStartIcon
+SPUserIconX 4
+SPUserIconY 0
+SPUserIconWidth 32
+SPUserIconHeight 40
+SPUserIconFontSize 15
+SPUserIconText ""
+
+SPLockGroup AuroraStartItem
+SPLockX 100%-108
+SPLockY 402
+SPLockWidth 44
+SPLockHeight 40
+SPLockFont $IconFont$
+SPLockFontSize 13
+SPLockFontColor $TextDim$
+SPLockText ""
+SPLockOn LeftClickUp None !Execute [rundll32.exe user32.dll,LockWorkStation]
+
+; The power button opens the power menu (sleep, sign out, restart, shut down) rather than
+; shutting down on one click.
+SPPowerGroup AuroraStartItem
+SPPowerX 100%-60
+SPPowerY 402
+SPPowerWidth 44
+SPPowerHeight 40
+SPPowerFont $IconFont$
+SPPowerFontSize 13
+SPPowerFontColor $TextDim$
+SPPowerText ""
+SPPowerOn LeftClickUp None !PopupPower

@@ -1,0 +1,89 @@
+LiteStepVersion "0.25.0"
+
+; ------------------------------------------------------------------------------
+;  Colours (use as $Var$). They come from the wallpaper: lsapi sets $WallpaperDark$,
+;  $WallpaperAccent$ ... before this file is read. SetAlpha(colour, 0-255) makes them
+;  translucent, and the blur behind each window shows through.
+; ------------------------------------------------------------------------------
+BarColor        SetAlpha($WallpaperDark$,140)
+BarHover        SetAlpha($WallpaperAccent$,70)
+BarPressed      SetAlpha($WallpaperAccent$,120)
+PanelColor      SetAlpha($WallpaperDark$,175)
+PanelHover      SetAlpha($WallpaperAccent$,90)
+PanelLine       SetAlpha(#FFFFFFFF,36)
+AccentColor     $WallpaperAccentLight$
+TextColor       #FFFFFFFF
+TextDim         #FFD8D8D8
+HitColor        #01000000
+UIFont          "Segoe UI"
+IconFont        "Segoe Fluent Icons"
+; The islands: this far from the screen edges and from each other, this tall.
+IslandMargin    8
+IslandHeight    40
+; Hover and pressed looks fade in and out (ms).
+FadeTime        140
+
+; Reload when the wallpaper changes, so the colours follow it.
+LSPaletteWatch true
+
+; ------------------------------------------------------------------------------
+;  Windows of other programs (Tiling.dll)
+; ------------------------------------------------------------------------------
+; An outline in the wallpaper's colour around the active window.
+TilingBorder true
+TilingBorderColor $WallpaperAccent$
+TilingBorderWidth 2
+TilingBorderRadius 8
+
+; Tiling is off until you ask for it (Ctrl+Alt+T): windows then share the screen without
+; overlapping, with the same gaps the islands have. "TilingEnabled true" in personal.rc
+; starts with it on; *TilingRule lines there keep a program out (see Tiling\ModuleEntry.cpp).
+TilingEnabled false
+TilingLayout Dwindle
+TilingRatio 55
+TilingOuterGap $IslandMargin$
+TilingInnerGap $IslandMargin$
+*HotKey CTRLALT T      !TilingToggle
+*HotKey CTRLALT L      !TilingLayout next
+*HotKey CTRLALT F      !TilingFloat
+*HotKey CTRLALT RETURN !TilingSwap master
+*HotKey CTRLALT J      !TilingFocus next
+*HotKey CTRLALT K      !TilingFocus prev
+*HotKey CTRLALT OEM_PLUS  !TilingRatio +5
+*HotKey CTRLALT OEM_MINUS !TilingRatio -5
+
+; ------------------------------------------------------------------------------
+;  Modulos  (VWM.dll es un stub vacio y Panels no se usa: no se cargan)
+; ------------------------------------------------------------------------------
+LoadModule $LiteStepDir$Core.dll
+LoadModule $LiteStepDir$Wallpaper.dll
+LoadModule $LiteStepDir$Popup.dll
+LoadModule $LiteStepDir$HotKey.dll
+LoadModule $LiteStepDir$SysTray.dll
+LoadModule $LiteStepDir$TaskBar.dll
+LoadModule $LiteStepDir$TaskSwitcher.dll
+LoadModule $LiteStepDir$Label.dll
+LoadModule $LiteStepDir$StartMenu.dll
+LoadModule $LiteStepDir$Notify.dll
+LoadModule $LiteStepDir$OSD.dll
+LoadModule $LiteStepDir$Launcher.dll
+LoadModule $LiteStepDir$Tiling.dll
+
+; ------------------------------------------------------------------------------
+;  Escritorio
+; ------------------------------------------------------------------------------
+; LiteStep corre sobre Explorer: el escritorio y el fondo son los de Windows
+; (Configuracion > Personalizacion). El tema no trae fondo propio: se respeta el que
+; elijas en Windows (con ThemeWallpaper "<archivo>" se le puede dar uno).
+; nCore oculta la barra de tareas de Windows y reserva el sitio de las barras del tema:
+; las islas de arriba y las de abajo (8 + 40 + 8).
+ReserveScreenTop 56
+ReserveScreenBottom 56
+
+; Clics sobre el escritorio de Windows (los intercepta nHotKey; con MAYUS pasan a Windows).
+; (DesktopRightClick / DesktopMiddleClick: config\hotkeys.rc)
+
+; ------------------------------------------------------------------------------
+;  Atajos  (Win+Tab, Win+Ctrl+Flechas y Alt+Tab ya los manejan Windows/TaskSwitcher)
+; ------------------------------------------------------------------------------
+include "$LiteStepDir$config\hotkeys.rc"

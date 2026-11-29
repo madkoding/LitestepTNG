@@ -1,0 +1,30 @@
+;  ==============================================================================
+;  Aurora - floating islands over a blurred desktop, in the colours of the wallpaper.
+;
+;  The theme that shows what the engine can do since 2026-11-29:
+;    <Prefix>Backdrop blur            the desktop blurred behind a window
+;    <Prefix>TransitionDuration <ms>  looks that fade from one state to the next
+;    $WallpaperAccent$ ...            colours taken from the wallpaper
+;  Change the wallpaper in Windows and the theme follows it (LSPaletteWatch).
+;
+;  This file only lists the theme's files, in order. The order matters:
+;  - plain settings: the FIRST definition wins (personal.rc, included by step.rc before
+;    the theme, overrides all of them; a theme value must come before a shared default
+;    from config\ to override it);
+;  - star lines (*Popup, *HotKey, ...): file order is item order.
+;  Check a change with tools\rc_effective.py (see AGENTS.md).
+;  ==============================================================================
+
+include "$LiteStepDir$themes\$ThemeName$\general.rc"
+include "$LiteStepDir$themes\$ThemeName$\styles.rc"
+include "$LiteStepDir$themes\$ThemeName$\bar-bottom.rc"
+include "$LiteStepDir$themes\$ThemeName$\bar-top.rc"
+include "$LiteStepDir$themes\$ThemeName$\popups.rc"
+include "$LiteStepDir$themes\$ThemeName$\menus.rc"
+include "$LiteStepDir$themes\$ThemeName$\notify.rc"
+include "$LiteStepDir$themes\$ThemeName$\osd.rc"
+include "$LiteStepDir$themes\$ThemeName$\launcher.rc"
+include "$LiteStepDir$themes\$ThemeName$\widgets.rc"
+include "$LiteStepDir$themes\$ThemeName$\startmenu.rc"
+include "$LiteStepDir$themes\$ThemeName$\shadows.rc"
+include "$LiteStepDir$themes\$ThemeName$\minimized.rc"

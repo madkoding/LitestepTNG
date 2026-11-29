@@ -41,6 +41,16 @@ private:
   int SliderPermilleFromX(int x);
   void PlaceSliderHandle(int permille);
 
+  // Meter support. A label draws a number as a bar, a graph or a ring with
+  // "<Prefix>Meter <text that gives a number>" (Meter.hpp).
+  void InitMeter();
+
+  // Month view support: "<Prefix>Calendar true" draws the current month (MonthView.hpp).
+  void InitCalendar();
+
+  // Grid of shortcuts: "<Prefix>Tiles <folder>" (Tiles.hpp).
+  void InitTiles();
+
 private:
   StateRender<States> mStateRender;
   std::forward_list<Label> mOverlays;
@@ -56,5 +66,17 @@ private:
   int mSliderHold;
   int (__cdecl *mMediaGet)(int what);
   void (__cdecl *mMediaSet)(int what, int permille);
+
+  // Null when this label has no meter.
+  class Meter *mMeter;
+  UINT_PTR mMeterTimer;
+
+  // Null when this label has no month view.
+  class MonthView *mCalendar;
+  UINT_PTR mCalendarTimer;
+
+  // Null when this label has no grid of shortcuts.
+  class Tiles *mTiles;
+  UINT_PTR mTilesTimer;
 };
 

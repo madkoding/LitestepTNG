@@ -1,0 +1,373 @@
+; ==============================================================================
+;  Aurora - the control centre: a panel over the clock with the month, the volume,
+;  what the machine is doing and the music.
+;
+;  Open and close it:  !nLabelToggle ControlCenter   (the clock island does)
+;  It closes by itself on a click anywhere else (DismissOnClickOutside).
+;
+;  Everything in it is an nLabel:
+;    <Label>Calendar true            the current month
+;    <Label>Slider Volume            a slider (its knob is another label)
+;    <Label>Meter "[CPU]"            a number as a Bar, a Graph or a Ring
+; ==============================================================================
+*nLabel ControlCenter
+ControlCenterGroup AuroraPanel
+ControlCenterX 100%-348
+ControlCenterY 100%-456
+ControlCenterWidth 340
+ControlCenterHeight 400
+ControlCenterHidden true
+ControlCenterText ""
+ControlCenterDismissOnClickOutside true
+ControlCenterShowAnimationDuration 180
+ControlCenterShowAnimationOffset 14
+ControlCenterHideAnimationDuration 140
+ControlCenterHideAnimationOffset 14
+*ControlCenterOverlayLabel CCMonth CCCalendar CCVolumeIcon CCVolume CCVolumeText CCCpu CCRam CCGpu CCCpuName CCRamName CCGpuName CCSong CCPrev CCPlay CCNext
+
+; --- the month ---
+CCMonthGroup AuroraInnerText
+CCMonthX 20
+CCMonthY 14
+CCMonthWidth 300
+CCMonthHeight 24
+CCMonthFont "Segoe UI Semibold"
+CCMonthFontSize 14
+CCMonthTextAlign Left
+CCMonthText "[Time('%B %Y')]"
+
+CCCalendarColor #00000000
+CCCalendarX 14
+CCCalendarY 46
+CCCalendarWidth 312
+CCCalendarHeight 196
+CCCalendarText ""
+CCCalendarCalendar true
+CCCalendarCalendarFont $UIFont$
+CCCalendarCalendarFontSize 11
+CCCalendarCalendarColor $TextColor$
+CCCalendarCalendarDimColor SetAlpha(#FFFFFFFF,70)
+CCCalendarCalendarHeaderColor $TextDim$
+CCCalendarCalendarTodayColor $WallpaperAccent$
+CCCalendarCalendarTodayTextColor $WallpaperOnAccent$
+
+; --- the volume: a pill that fills up to the level, with a round knob ---
+CCVolumeIconGroup AuroraChip
+CCVolumeIconX 16
+CCVolumeIconY 252
+CCVolumeIconWidth 28
+CCVolumeIconHeight 28
+CCVolumeIconFontSize 13
+CCVolumeIconText ""
+CCVolumeIconOn LeftClickUp None !Execute [ms-settings:sound]
+
+CCVolumeX 52
+CCVolumeY 258
+CCVolumeWidth 224
+CCVolumeHeight 16
+CCVolumeColor $PanelLine$
+CCVolumeCornerRadiusX 8
+CCVolumeCornerRadiusY 8
+CCVolumeText ""
+CCVolumeSlider Volume
+CCVolumeSliderHandle CCVolumeKnob
+CCVolumeMeter "[Volume]"
+CCVolumeMeterStyle Bar
+CCVolumeMeterColor $WallpaperAccent$
+CCVolumeMeterCornerRadius 8
+CCVolumeMeterInterval 250
+CCVolumeOn WheelUp None !MediaVolume +2
+CCVolumeOn WheelDown None !MediaVolume -2
+*CCVolumeOverlayLabel CCVolumeKnob
+
+CCVolumeKnobX 0
+CCVolumeKnobY 0
+CCVolumeKnobWidth 16
+CCVolumeKnobHeight 16
+CCVolumeKnobColor #FFFFFFFF
+CCVolumeKnobCornerRadiusX 8
+CCVolumeKnobCornerRadiusY 8
+CCVolumeKnobText ""
+CCVolumeKnobClickThrough true
+
+CCVolumeTextGroup AuroraInnerText
+CCVolumeTextX 282
+CCVolumeTextY 252
+CCVolumeTextWidth 44
+CCVolumeTextHeight 28
+CCVolumeTextFontColor $TextDim$
+CCVolumeTextText "[Volume]%"
+
+; --- three rings ---
+CCCpuGroup AuroraRing
+CCCpuX 36
+CCCpuY 294
+CCCpuWidth 60
+CCCpuHeight 60
+CCCpuText "[CPU]%"
+CCCpuMeter "[CPU]"
+
+CCRamGroup AuroraRing
+CCRamX 140
+CCRamY 294
+CCRamWidth 60
+CCRamHeight 60
+CCRamText "[Memory]%"
+CCRamMeter "[Memory]"
+
+CCGpuGroup AuroraRing
+CCGpuX 244
+CCGpuY 294
+CCGpuWidth 60
+CCGpuHeight 60
+CCGpuText "[GPU]%"
+CCGpuMeter "[GPU]"
+
+CCCpuNameGroup AuroraInnerText
+CCCpuNameX 36
+CCCpuNameY 354
+CCCpuNameWidth 60
+CCCpuNameHeight 16
+CCCpuNameFontSize 9
+CCCpuNameFontColor $TextDim$
+CCCpuNameText "CPU"
+
+CCRamNameGroup AuroraInnerText
+CCRamNameX 140
+CCRamNameY 354
+CCRamNameWidth 60
+CCRamNameHeight 16
+CCRamNameFontSize 9
+CCRamNameFontColor $TextDim$
+CCRamNameText "RAM"
+
+CCGpuNameGroup AuroraInnerText
+CCGpuNameX 244
+CCGpuNameY 354
+CCGpuNameWidth 60
+CCGpuNameHeight 16
+CCGpuNameFontSize 9
+CCGpuNameFontColor $TextDim$
+CCGpuNameText "GPU"
+
+; --- the music ---
+CCSongGroup AuroraInnerText
+CCSongX 20
+CCSongY 372
+CCSongWidth 200
+CCSongHeight 22
+CCSongFontSize 10
+CCSongFontColor $TextDim$
+CCSongTextAlign Left
+CCSongTextEllipsis true
+CCSongText "[NowPlaying]"
+
+CCPrevGroup AuroraChip
+CCPrevX 228
+CCPrevY 370
+CCPrevWidth 30
+CCPrevHeight 24
+CCPrevFontSize 10
+CCPrevText ""
+CCPrevOn LeftClickUp None !MediaPrev
+
+CCPlayGroup AuroraChip
+CCPlayX 260
+CCPlayY 370
+CCPlayWidth 30
+CCPlayHeight 24
+CCPlayFontSize 10
+CCPlayText ""
+CCPlayOn LeftClickUp None !MediaPlayPause
+
+CCNextGroup AuroraChip
+CCNextX 292
+CCNextY 370
+CCNextWidth 30
+CCNextHeight 24
+CCNextFontSize 10
+CCNextText ""
+CCNextOn LeftClickUp None !MediaNext
+
+; ==============================================================================
+;  The notification centre: the last four notifications, under the bell island.
+;  nNotify keeps what has arrived (NotifyHistorySize) and gives it as texts:
+;    [NotifyHistory('1', 'title')]   app | title | text | time of the newest one
+;    [NotifyCount]                  how many it keeps
+;  Open and close it:  !nLabelToggle NotifyCenter     Forget them:  !NotifyHistoryClear
+; ==============================================================================
+*nLabel TopBell
+TopBellGroup AuroraIconButton
+TopBellX 100%-180
+TopBellY $IslandMargin$
+TopBellWidth 40
+TopBellHeight $IslandHeight$
+TopBellFontSize 13
+TopBellText ""
+TopBellOn LeftClickUp None !nLabelToggle NotifyCenter
+
+*nLabel NotifyCenter
+NotifyCenterGroup AuroraPanel
+NotifyCenterX 100%-368
+NotifyCenterY 56
+NotifyCenterWidth 360
+NotifyCenterHeight 304
+NotifyCenterHidden true
+NotifyCenterText ""
+NotifyCenterDismissOnClickOutside true
+NotifyCenterShowAnimationDuration 180
+NotifyCenterShowAnimationOffset -14
+NotifyCenterHideAnimationDuration 140
+NotifyCenterHideAnimationOffset -14
+*NotifyCenterOverlayLabel NCCount NCClear NCWho1 NCTitle1 NCText1 NCWho2 NCTitle2 NCText2 NCWho3 NCTitle3 NCText3 NCWho4 NCTitle4 NCText4
+
+NCCountGroup AuroraInnerText
+NCCountX 18
+NCCountY 12
+NCCountWidth 200
+NCCountHeight 24
+NCCountFont "Segoe UI Semibold"
+NCCountFontSize 14
+NCCountTextAlign Left
+NCCountText "[NotifyCount]"
+
+NCClearGroup AuroraChip
+NCClearX 100%-46
+NCClearY 10
+NCClearWidth 30
+NCClearHeight 26
+NCClearFontSize 11
+NCClearText ""
+NCClearOn LeftClickUp None !NotifyHistoryClear
+
+; --- notification 1 (1 = the newest) ---
+NCWho1Group AuroraInnerText
+NCWho1X 18
+NCWho1Y 48
+NCWho1Width 324
+NCWho1Height 16
+NCWho1FontSize 9
+NCWho1FontColor $TextDim$
+NCWho1TextAlign Left
+NCWho1TextEllipsis true
+NCWho1Text "[NotifyHistory('1', 'app')]   [NotifyHistory('1', 'time')]"
+
+NCTitle1Group AuroraInnerText
+NCTitle1X 18
+NCTitle1Y 65
+NCTitle1Width 324
+NCTitle1Height 18
+NCTitle1Font "Segoe UI Semibold"
+NCTitle1TextAlign Left
+NCTitle1TextEllipsis true
+NCTitle1Text "[NotifyHistory('1', 'title')]"
+
+NCText1Group AuroraInnerText
+NCText1X 18
+NCText1Y 84
+NCText1Width 324
+NCText1Height 18
+NCText1FontSize 10
+NCText1FontColor $TextDim$
+NCText1TextAlign Left
+NCText1TextEllipsis true
+NCText1Text "[NotifyHistory('1', 'text')]"
+
+; --- notification 2 (1 = the newest) ---
+NCWho2Group AuroraInnerText
+NCWho2X 18
+NCWho2Y 110
+NCWho2Width 324
+NCWho2Height 16
+NCWho2FontSize 9
+NCWho2FontColor $TextDim$
+NCWho2TextAlign Left
+NCWho2TextEllipsis true
+NCWho2Text "[NotifyHistory('2', 'app')]   [NotifyHistory('2', 'time')]"
+
+NCTitle2Group AuroraInnerText
+NCTitle2X 18
+NCTitle2Y 127
+NCTitle2Width 324
+NCTitle2Height 18
+NCTitle2Font "Segoe UI Semibold"
+NCTitle2TextAlign Left
+NCTitle2TextEllipsis true
+NCTitle2Text "[NotifyHistory('2', 'title')]"
+
+NCText2Group AuroraInnerText
+NCText2X 18
+NCText2Y 146
+NCText2Width 324
+NCText2Height 18
+NCText2FontSize 10
+NCText2FontColor $TextDim$
+NCText2TextAlign Left
+NCText2TextEllipsis true
+NCText2Text "[NotifyHistory('2', 'text')]"
+
+; --- notification 3 (1 = the newest) ---
+NCWho3Group AuroraInnerText
+NCWho3X 18
+NCWho3Y 172
+NCWho3Width 324
+NCWho3Height 16
+NCWho3FontSize 9
+NCWho3FontColor $TextDim$
+NCWho3TextAlign Left
+NCWho3TextEllipsis true
+NCWho3Text "[NotifyHistory('3', 'app')]   [NotifyHistory('3', 'time')]"
+
+NCTitle3Group AuroraInnerText
+NCTitle3X 18
+NCTitle3Y 189
+NCTitle3Width 324
+NCTitle3Height 18
+NCTitle3Font "Segoe UI Semibold"
+NCTitle3TextAlign Left
+NCTitle3TextEllipsis true
+NCTitle3Text "[NotifyHistory('3', 'title')]"
+
+NCText3Group AuroraInnerText
+NCText3X 18
+NCText3Y 208
+NCText3Width 324
+NCText3Height 18
+NCText3FontSize 10
+NCText3FontColor $TextDim$
+NCText3TextAlign Left
+NCText3TextEllipsis true
+NCText3Text "[NotifyHistory('3', 'text')]"
+
+; --- notification 4 (1 = the newest) ---
+NCWho4Group AuroraInnerText
+NCWho4X 18
+NCWho4Y 234
+NCWho4Width 324
+NCWho4Height 16
+NCWho4FontSize 9
+NCWho4FontColor $TextDim$
+NCWho4TextAlign Left
+NCWho4TextEllipsis true
+NCWho4Text "[NotifyHistory('4', 'app')]   [NotifyHistory('4', 'time')]"
+
+NCTitle4Group AuroraInnerText
+NCTitle4X 18
+NCTitle4Y 251
+NCTitle4Width 324
+NCTitle4Height 18
+NCTitle4Font "Segoe UI Semibold"
+NCTitle4TextAlign Left
+NCTitle4TextEllipsis true
+NCTitle4Text "[NotifyHistory('4', 'title')]"
+
+NCText4Group AuroraInnerText
+NCText4X 18
+NCText4Y 270
+NCText4Width 324
+NCText4Height 18
+NCText4FontSize 10
+NCText4FontColor $TextDim$
+NCText4TextAlign Left
+NCText4TextEllipsis true
+NCText4Text "[NotifyHistory('4', 'text')]"

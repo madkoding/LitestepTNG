@@ -126,6 +126,7 @@ private:
     // Function blocks
     UINT m_BlockRecycle; // = 0
     bool m_bPendingRecycle; // = false; a recycle waiting for the main loop
+    bool m_bQuietRecycle; // = false; the pending recycle came from the theme watcher
 
     //
     // Manager Related

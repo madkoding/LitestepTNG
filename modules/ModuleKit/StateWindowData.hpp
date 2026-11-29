@@ -25,4 +25,10 @@ public:
     EnumArray<bool, StateEnum> active;
     Window *window;
     StateEnum currentState;
+
+    // A cross-fade from transitionFrom to currentState (<Prefix>TransitionDuration),
+    // started at transitionStart (QueryPerformanceCounter ticks).
+    bool inTransition;
+    StateEnum transitionFrom;
+    LONGLONG transitionStart;
 };

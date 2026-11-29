@@ -10,11 +10,18 @@
 //
 // It is never created next to Explorer: re-parenting or covering Explorer's desktop is
 // what broke the desktop with the old Desk.dll (see AGENTS.md).
+//
+// A video wallpaper: WallpaperVideo "<file>" plays that file in a loop, without sound, over
+// the primary monitor (VideoPlayer.h); the other monitors keep the picture, which also
+// shows on the primary one until the video starts and if it cannot be played. It pauses
+// while a full-screen program covers that monitor. Only here: with Explorer running the
+// desktop is Explorer's and the setting does nothing.
 //-------------------------------------------------------------------------------------------------
 #include "../ModuleKit/LiteStep.h"
 #include "../ModuleKit/LSModule.hpp"
 
 #include "DesktopBackground.h"
+#include "VideoPlayer.h"
 
 #include <algorithm>
 #include <objidl.h>
@@ -31,6 +38,55 @@ namespace {
   HWND sWindow = nullptr;
   HBITMAP sBitmap = nullptr;   // the rendered background, the size of the virtual screen
   ULONG_PTR sGdiplusToken = 0;
+
+  VideoPlayer *sVideo = nullptr;
+  const UINT_PTR kVideoTimer = 1;
+  // For checks from outside (a script reads them with GetProp): the player's state + 1
+  // (1 loading, 2 playing, 3 paused, 4 failed) and its position in ms + 1.
+  const wchar_t kVideoStateProp[] = L"LSVideoState";
+  const wchar_t kVideoPositionProp[] = L"LSVideoMs";
+
+  /// <summary>
+  /// The primary monitor in the window's client coordinates (the window covers the
+  /// virtual screen, whose origin is not 0,0 when a monitor is left of or above it).
+  /// </summary>
+  RECT PrimaryArea() {
+    RECT area = { 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN) };
+    OffsetRect(&area, -GetSystemMetrics(SM_XVIRTUALSCREEN), -GetSystemMetrics(SM_YVIRTUALSCREEN));
+    return area;
+  }
+
+  void StopVideo() {
+    if (sWindow != nullptr) {
+      KillTimer(sWindow, kVideoTimer);
+      RemovePropW(sWindow, kVideoStateProp);
+      RemovePropW(sWindow, kVideoPositionProp);
+    }
+    delete sVideo;
+    sVideo = nullptr;
+  }
+
+  void StartVideo() {
+    wchar_t file[MAX_PATH] = L"";
+    LiteStep::GetRCString(L"WallpaperVideo", file, L"", _countof(file));
+    if (file[0] == L'\0' || GetFileAttributesW(file) == INVALID_FILE_ATTRIBUTES || sWindow == nullptr) {
+      return;
+    }
+    // Media Foundation's threads may still hold the object they report to when this DLL
+    // is unloaded (a recycle): the DLL stays mapped from the first video on.
+    static bool pinned = false;
+    if (!pinned) {
+      HMODULE self = nullptr;
+      pinned = GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+        reinterpret_cast<LPCWSTR>(&StartVideo), &self) != FALSE;
+    }
+    // The picture must not be painted over the video.
+    SetWindowLongPtrW(sWindow, GWL_STYLE, GetWindowLongPtrW(sWindow, GWL_STYLE) | WS_CLIPCHILDREN);
+    sVideo = VideoPlayer::Create(sWindow, PrimaryArea(), file, gLSModule.GetInstance());
+    if (sVideo != nullptr) {
+      SetTimer(sWindow, kVideoTimer, 2000, nullptr);
+    }
+  }
 
   enum class Style { Center, Tile, Stretch, Fit, Fill, Span };
 
@@ -157,6 +213,9 @@ namespace {
     if (sWindow != nullptr) {
       SetWindowPos(sWindow, HWND_BOTTOM, x, y, width, height, SWP_NOACTIVATE);
       InvalidateRect(sWindow, nullptr, FALSE);
+      if (sVideo != nullptr) {
+        sVideo->SetArea(PrimaryArea()); // the monitors may have changed
+      }
     }
   }
 
@@ -190,6 +249,13 @@ namespace {
 
     case WM_ERASEBKGND:
       return 1;
+
+    case WM_TIMER:
+      if (wParam == kVideoTimer && sVideo != nullptr) {
+        SetPropW(window, kVideoStateProp, HANDLE(INT_PTR(int(sVideo->GetState()) + 1)));
+        SetPropW(window, kVideoPositionProp, HANDLE(INT_PTR(sVideo->PositionSeconds() * 1000.0) + 1));
+      }
+      return 0;
 
     case WM_WINDOWPOSCHANGING:
       // Under every other window, whatever asks to raise it.
@@ -278,10 +344,19 @@ void DesktopBackground::Create() {
 
   Render();
   ShowWindow(sWindow, SW_SHOWNOACTIVATE);
+  StartVideo();
+}
+
+
+void DesktopBackground::PauseVideo(bool pause) {
+  if (sVideo != nullptr) {
+    sVideo->Pause(pause);
+  }
 }
 
 
 void DesktopBackground::Destroy() {
+  StopVideo();
   if (sWindow != nullptr) {
     DestroyWindow(sWindow);
     sWindow = nullptr;

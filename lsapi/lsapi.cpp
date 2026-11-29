@@ -23,6 +23,7 @@
 #include "lsapiinit.h"
 #include "TaskExecutor.h"
 #include "BangCommand.h"
+#include "WallpaperPalette.h"
 #include "../utility/core.hpp"
 #include <string>
 #include <system_error>
@@ -69,6 +70,12 @@ void LSAPIReloadSettings(VOID)
     {
         lse.Type();
     }
+}
+
+
+BOOL LSWallpaperPaletteIsStale(VOID)
+{
+    return WallpaperPalette::IsStale() ? TRUE : FALSE;
 }
 
 

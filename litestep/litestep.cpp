@@ -24,6 +24,7 @@
 #include "DDEService.h"
 #include "DDEStub.h"
 #include "FullscreenMonitor.h"
+#include "ThemeWatcher.h"
 #include "RecoveryMenu.h"
 #include "TrayService.h"
 
@@ -264,6 +265,7 @@ CLiteStep::CLiteStep()
     m_pFullscreenMonitor = nullptr;
     m_BlockRecycle = 0;
     m_bPendingRecycle = false;
+    m_bQuietRecycle = false;
     m_bSessionShell = false;
     m_bHandShellToExplorer = false;
     m_hShellHost = nullptr;
@@ -849,6 +851,8 @@ LRESULT CALLBACK CLiteStep::ExternalWndProc(HWND hWnd, UINT uMsg, WPARAM wParam,
 //
 //
 //
+static const UINT_PTR kPaletteTimer = 0x4C535750; // 'LSWP'
+
 LRESULT CLiteStep::InternalWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
     LRESULT lReturn = 0;
@@ -860,6 +864,26 @@ LRESULT CLiteStep::InternalWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
             if (lParam && _tcscmp((LPCTSTR)lParam, _T("Environment")) == 0)
             {
                 UpdateEnvironmentVariables();
+            }
+            if (wParam == SPI_SETDESKWALLPAPER)
+            {
+                // LSPaletteWatch: follow the wallpaper's colours. Windows announces a
+                // change more than once and before the picture is in place, so look a
+                // moment later (WM_TIMER below).
+                SetTimer(hWnd, kPaletteTimer, 700, nullptr);
+            }
+        }
+        break;
+
+    case WM_TIMER:
+        {
+            if (wParam == kPaletteTimer)
+            {
+                KillTimer(hWnd, kPaletteTimer);
+                if (GetRCBoolW(L"LSPaletteWatch", TRUE) && LSWallpaperPaletteIsStale())
+                {
+                    PostMessage(hWnd, LM_RECYCLE, LR_RECYCLE, ThemeWatcher::QuietRecycle);
+                }
             }
         }
         break;
@@ -995,6 +1019,9 @@ LRESULT CLiteStep::InternalWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
                     // modules run modal ones (a tray or task menu, a drag): recycling here
                     // would unload the DLL whose code is on the stack. Close any open menu
                     // and recycle from Run(), where no module code is running.
+                    // A recycle asked for by the theme watcher must not stop at the
+                    // SHIFT "paused" box; a manual one pending with it still may.
+                    m_bQuietRecycle = !m_bPendingRecycle && lParam == ThemeWatcher::QuietRecycle;
                     m_bPendingRecycle = true;
                     EndMenu();
                 }
@@ -1400,6 +1427,17 @@ HRESULT CLiteStep::_InitServices()
         return E_OUTOFMEMORY;
     }
 
+    //
+    // Theme watcher service: reloads when a configuration file is saved (LSThemeWatch)
+    //
+    {
+        ThemeWatcher* pThemeWatcher = new (std::nothrow) ThemeWatcher();
+        if (pThemeWatcher)
+        {
+            m_Services.push_back(pThemeWatcher);
+        }
+    }
+
 
     return S_OK;
 }
@@ -1557,7 +1595,9 @@ void CLiteStep::_Recycle()
     }
     _StopManagers();
 
-    if (GetAsyncKeyState(VK_SHIFT) & 0x8000)
+    bool quiet = m_bQuietRecycle;
+    m_bQuietRecycle = false;
+    if (!quiet && (GetAsyncKeyState(VK_SHIFT) & 0x8000))
     {
         RESOURCE_MSGBOX(m_hInstance, IDS_LITESTEP_ERROR6,
             L"Recycle has been paused, click OK to continue.",

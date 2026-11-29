@@ -29,6 +29,7 @@
   <ItemGroup>
     <ClInclude Include="Scale.hpp" />
     <ClInclude Include="ScaleLogic.h" />
+    <ClInclude Include="Backdrop.hpp" />
     <ClInclude Include="Balloon.hpp" />
     <ClInclude Include="BinaryColorVal.hpp" />
     <ClInclude Include="Brush.hpp" />
@@ -79,6 +80,7 @@
     <ClInclude Include="WindowThumbnail.hpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Backdrop.cpp" />
     <ClCompile Include="Balloon.cpp" />
     <ClCompile Include="BinaryColorVal.cpp" />
     <ClCompile Include="Brush.cpp" />

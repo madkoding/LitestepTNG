@@ -34,6 +34,7 @@ modules/           the nModules module DLLs (see list below)
   StartMenu/       start-menu popup variant (reuses Popup's item classes)
   Label/ Clock/    nLabel / clock labels
   HotKey/ VWM/ Icon/ Panels/ Wallpaper/ MediaInfo/ Calendar/ TaskSwitcher/
+  Tiling/          nTiling: a border around the active window, optional tiling
   External/        third-party (v8, etc.)
   Notify/          nNotify: Windows notifications as boxes on the desktop
   OSD/             nOSD: volume and brightness on-screen display
@@ -51,7 +52,7 @@ themes/<Name>/     one folder per theme: theme.rc lists the theme's area files (
 config/            look-free pieces themes include: menus\ (programs, Windows settings,
                    capture, session, media), hotkeys.rc, media-players.rc, module-map.rc
                    (classic module names -> nModules; see §5)
-tools/             deploy.ps1, smoke-test.ps1, switch-theme.ps1, install-theme.ps1, theme-plan.ps1
+tools/             deploy.ps1, smoke-test.ps1, switch-theme.ps1, install-theme.ps1, fetch-theme.ps1, theme-plan.ps1
                    (common.ps1 finds the run folder), rc_effective.py (what a theme configures;
                    see §5), tests\ (python -m unittest)
 ```
@@ -110,9 +111,21 @@ the modules may have changed; a plan that fails is only a warning.
 - The plan is `<run folder>\plans\<Theme>.json`, one per theme (a shared file would keep only
   the last theme deployed). Format, statuses and the downloader's contract are in §5
   "Theme installation".
-- Nothing here downloads. A classic theme's `*NetLoadModule` lines used to fetch modules from
-  a mirror that no longer exists; now they go through the module map (§5) and what is still
-  missing is only reported.
+- Installing and switching download nothing by themselves. A classic theme's `*NetLoadModule`
+  lines used to fetch modules from a mirror that no longer exists; now they go through the
+  module map (§5) and what is still missing is reported.
+- **`tools\fetch-theme.ps1 "<Name>" [-Fonts] [-Recycle]`** (since 2026-11-29) is the downloader:
+  it reads the plan and fetches the `missing` items that carry a `url`;
+  `switch-theme.ps1 "<Name>" -Fetch [-Fonts]` runs it between the plan and the switch. https only
+  (`-AllowInsecure` adds http and file, for a mirror or a test); nothing is installed without a
+  `sha256` that the download matches; a module is a 64-bit DLL or a zip holding exactly one
+  `<name>.dll` (only that entry is taken out, through a stream); a font is a .ttf / .otf / .ttc
+  or a zip of them, installed for the user only with `-Fonts` (copied to
+  `%LOCALAPPDATA%\Microsoft\Windows\Fonts` and registered under HKCU); nothing that exists is
+  overwritten; a download stays under `%TEMP%` until it has passed every check. The plan now
+  carries `sha256` for fonts too (`requires.fonts[].sha256` in the manifest). Exit code 1 when
+  an item was refused. `test_fetch_theme.py` covers it with `file:` urls and a scratch font
+  folder (`-FontDir`); **a real https download and a real font registration were not run.**
 
 ### Personal content stays out of the repo
 Nothing that belongs to one person or one computer goes into tracked files: no user names,
@@ -134,7 +147,7 @@ are the folders under `themes\` whose `theme.json` has `mode` `overlay` (or no `
 ordinal name order; a folder without `theme.json` is skipped with a warning, a `theme.json`
 that is not valid JSON stops the build, and `original-2002\` / `drafts\` inside a theme are
 left out (robocopy `/XD`). Since 2026-11-27 this replaces a hard-coded list; today it
-yields the four themes in the repo. The script still fails when `theme-select.rc` selects a
+yields the two themes in the repo, LiteStep Enhanced and Aurora (since 2026-11-29). The script still fails when `theme-select.rc` selects a
 theme that does not ship. It produces `dist\LiteStepTNG-<v>-x64.zip` and, with Inno Setup 6
 installed, `dist\LiteStepTNG-<v>-x64-setup.exe` (`installer\LiteStepTNG.iss` only packs the
 staged folder — the list of what ships lives in the script). The installer is per user
@@ -159,7 +172,12 @@ scratch folder and build there.
 ### Test
 The tools and the module resolver have unit tests: `python -m unittest discover -s tools\tests`
 (the plan, install and switch scripts, `rc_effective.py`, the language files, the config
-menus, and `litestep\ModuleResolver.cpp` compiled with g++ or `zig c++`). The shell itself
+menus, and the std-only logic files compiled with g++ or `zig c++`:
+`litestep\ModuleResolver.cpp`, the OSD, launcher and scale logic, and, through the shared
+helper `tools	ests\cxx_logic.py`, `litestep\ThemeWatchLogic.cpp`, `lsapi\PaletteLogic.cpp`,
+`Label\MeterLogic.cpp` and `CalendarLogic.cpp`, `Tiling\TilingLogic.cpp`,
+`Wallpaper\VideoLogic.cpp`, `Notify\HistoryLogic.cpp`, `Label\TilesLogic.cpp`). A clean clone of the branch built
+(22 binaries) on 2026-11-29, with the new `Tiling` project in the solution. The shell itself
 has none: `.\tools\smoke-test.ps1` drives the running shell through its
 bangs and inspects the resulting windows (modules loaded, notifications — only test boxes: `!NotifyClear test` — window frames,
 sending a window to another desktop); `-IncludeDesktopSwitch` also switches desktops and
@@ -306,10 +324,19 @@ build, matching the original theme's preview screenshot (1024×768; not part of 
   image-less port attempt is kept as `drafts\first-port.rc`. Neither is deployed.
 - Deployed theme files: **`<run folder>\themes\LiteStep Enhanced\`** (`theme.rc` + area files, `images\`, `sounds\`; see §5 "Theme files").
 - Selected via `theme-select.rc` in the run folder → `ThemeName "LiteStep Enhanced"`, included by
-  `step.rc`. Other themes (Glass, Prototype-X) remain switchable the same way.
+  `step.rc`. Aurora is switchable the same way. (Glass, Prototype-X and Windows-nModules
+  were deleted on 2026-11-29 at the user's request; older notes below still name them.)
 - Loader chain: `step.rc` → `theme-select.rc` (`ThemeName "X"`) → `themes\X\theme.rc`.
 
 ### Layout (matches the preview)
+- **Start panel** (since 2026-11-29, `startmenu.rc`): the **MENU** button opens `MStartPanel`
+  on a left click (the user asked for it in place of the list): search, the pinned programs
+  of `favorites\` as a grid (`<Label>Tiles`, §6), Documents / Downloads / Settings, and a
+  footer with the LiteStep menu (`!PopupContext`, also on a right click on the bar or the
+  desktop), lock and the power menu. Skin: `popupframe.png` in `Edges` as the menus use it
+  (the white header box shows the user's name), `quickbox.png` bars (style `MMStartItem`,
+  which also hides the panel), names in the pixel font in capitals (`TilesUppercase`). A right
+  click on MENU still opens the classic `!PopupStartMenu`.
 - **Top bar:** clock+date (`MClockTime`/`MClockDate`), virtual desktops, **MENU** button
   (`MMenuHit`), username strip (`MUser`, injektion3.png; no text since 2026-11-26), now-playing
   (`MNowPlaying`, green, live), media controls (prev/play/stop/next on `injektion2.png`),
@@ -496,6 +523,113 @@ Spec and plan: `docs\superpowers\specs\2026-11-28-hidpi-scale-design.md`,
   process survived; back at 96 every rect matched the start. Read DPIs from a per-monitor aware
   thread (`SetThreadDpiAwarenessContext(-4)`): an unaware PowerShell always sees 96.
 
+### Modern looks: backdrop, transitions, wallpaper colours, widgets (since 2026-11-29)
+Roadmap and reasons: `docs\superpowers\specs\2026-11-29-modern-shell-roadmap.md`. The user wants
+LiteStepTNG at the level of 2026 customised desktops (Hyprland + Quickshell, Seelen UI) **without
+breaking existing configurations**: every key below defaults to off or to the old behaviour, and
+the four older themes are untouched (their `rc_effective.py` dumps are equal before and after).
+The theme that uses all of it is **Aurora** (`themes\Aurora`, built from the former Glass): floating
+islands 8 px from the edges, each its own window.
+- **Backdrop** (`ModuleKit\Backdrop.cpp`; top-level windows): `<Prefix>Backdrop none|blur|acrylic`,
+  `BackdropTint <colour>` (acrylic only), `BackdropCorner none|small|round` (DWM rounds the
+  window: 4 / 8 px; pair it with `CornerRadiusX/Y` of the same size so the shadow matches).
+  `BlurBehind true`, read and never applied before, now means `Backdrop blur` (only
+  the deleted Windows-nModules set it). It is DWM's accent policy (`user32!SetWindowCompositionAttribute`,
+  undocumented but what Windows' own flyouts use): the documented `DWMWA_SYSTEMBACKDROP_TYPE`
+  wants a framed window and ModuleKit's are bare `WS_POPUP`s. The blur covers the window's whole
+  rectangle, so a window with cut corners or a picture with transparent parts shows blur there
+  too: it is for rectangular and rounded windows. A window shows its backdrop where it draws
+  with alpha below 255: the theme's background colour decides how much.
+- **State transitions** (`ModuleKit\StateRender.hpp`): `<Prefix>TransitionDuration <ms>` (default
+  0) and `TransitionEasing` (default `EaseOut`) fade a window from the look of the state it
+  leaves to the look of the one it enters (hover, pressed, active, selected). Read at the prefix
+  of the element that has the states (`TaskbarMainButtonTransitionDuration`,
+  `MenuStyleItemTransitionDuration`). It is a true mix, old x (1 - t) + new x t, added inside a
+  layer of opacity 0.999 (Direct2D turns a layer of opacity 1 into a plain clip, and the sum
+  must not be made over the parent's drawing). The first version drew the new look over the old
+  one, each at its share: two looks that are the same then dimmed in the middle of the fade
+  (a translucent background let more through, text lost a quarter). Found by sampling a pixel of
+  a test label whose pressed look equalled its base look; that is the check to repeat. A fade
+  turned back half way continues from where it is.
+- **Easings** (`Easing.cpp`): `EaseOut`, `EaseInOut`, `EaseOutExpo`, `EaseOutBack` next to
+  `Linear`, `Cubic`, `Sine`.
+- **Wallpaper colours** (`lsapi\WallpaperPalette.cpp`, logic in `PaletteLogic.cpp`): before the
+  configuration is read, lsapi sets `$WallpaperAccent$`, `$WallpaperAccentLight$`,
+  `$WallpaperAccentDark$`, `$WallpaperDark$`, `$WallpaperLight$`, `$WallpaperOnAccent$`,
+  `$WallpaperAverage$` (`#FFRRGGBB`) and `$WallpaperIsDark$` (`true`/`false`). The accent is the
+  hue that carries most colour in a 64x64 reduction of the picture (each pixel votes with the
+  strength of its colour, greys do not vote), brought into a usable range; a picture with no
+  colour gives a grey. Make them translucent with `SetAlpha($WallpaperDark$,150)` (no spaces: a
+  `$Var$` expands to its first token). The result is cached in `HKCU\Software\LiteStepTNG\Palette`
+  under the wallpaper's path, size and time, so a recycle does not read the picture again.
+  `LSPaletteWatch true` recycles 700 ms after Windows announces a wallpaper change, if the
+  wallpaper really is another one (so a theme that sets its own wallpaper on load does not loop).
+  lsapi does not link the library with the WIC GUIDs: they are written out in the file.
+- **Theme watch** (`litestep\ThemeWatcher.cpp`, rule in `ThemeWatchLogic.cpp`): `LSThemeWatch true`
+  (put it in personal.rc while working on a theme) recycles `LSThemeWatchDelay` ms (300) after an
+  `.rc` file the shell reads is saved in the run folder: anything outside `themes\`, or inside
+  the selected theme. Other themes, pictures, plans and editors' temporary files do not count.
+  Measured: 2.2 s from the save to the new windows. Its recycle skips the "Recycle has been
+  paused" box that SHIFT brings up (SHIFT is down while typing a capital).
+- **Meters in a label** (`Label\Meter.cpp`, `MeterLogic.cpp`): `<Label>Meter "[CPU]"` draws any
+  text nCore can evaluate to a number as `MeterStyle Bar|Graph|Ring`; keys in the header of
+  `Meter.hpp` (`MeterMin/Max`, `MeterColor`, `MeterBackColor`, `MeterFillColor`, `MeterX/Y/Width/
+  Height`, `MeterThickness`, `MeterCornerRadius`, `MeterDirection`, `MeterSamples`,
+  `MeterInterval`). Drawn above the label's background and under its text, so one label shows
+  `"CPU [CPU]%"` over its own graph. New number sources in Core: `[Volume]`, `[TrackPosition]`.
+- **Month view in a label** (`Label\MonthView.cpp`, `CalendarLogic.cpp`): `<Label>Calendar true`
+  draws the current month, today on a disc; weekday names and first day of the week from
+  `$Language$`, else Windows' regional format. Keys in the header of `MonthView.hpp`. No
+  navigation to other months yet. (The `Calendar` module in `modules\Calendar` is still an
+  empty skeleton; this does not use it.)
+- **Panels**: a hidden top-level label with overlay children, opened with
+  `!nLabelToggle <label>`. `<Prefix>DismissOnClickOutside true` (ModuleKit, any top-level window)
+  hides it, with its exit animation, on a mouse press outside it: one `WH_MOUSE_LL` hook per
+  module, installed only while such a window is shown. The press that closes the panel may be
+  on the button that toggles it, so `Show` and `Toggle` do nothing for 400 ms after such a
+  dismissal. Aurora's `ControlCenter` (`widgets.rc`, opened from the clock island): month,
+  volume slider with a filled track, CPU / RAM / GPU rings, music.
+- **A grid of shortcuts in a label** (`Label\Tiles.cpp`, `TilesLogic.cpp`; 2026-11-29):
+  `<Label>Tiles "<folder>"` draws the `.lnk` / `.url` / `.appref-ms` files of a folder as icons
+  with their names, in name order (without " - Shortcut" and its translations); a click opens
+  one (`LSExecuteEx`, then `TilesLaunchCommand`). Keys in the header of `Tiles.hpp`. Icons come
+  from the system image list (extra large, jumbo only above 48 px: a program with small icons
+  only comes out of the jumbo list as a 32 px icon in a corner) and are the label's overlays,
+  so such a label has no overlays of its own. The folder is looked at every two seconds
+  (its time changes when a shortcut is added or removed). Aurora's **start panel**
+  (`startmenu.rc`, left click on the start button; right click = the classic
+  `!PopupStartMenu`) shows `$LiteStepDir$favorites` this way, under a search field that opens
+  the launcher, with Documents / Downloads / Settings, the user's name, lock and the power
+  menu (`!PopupPower`, not a one-click shutdown). Every item hides the panel through the style
+  `AuroraStartItem`, whose `On` line adds to each member's. Texts `TxtPinned`, `TxtDocuments`,
+  `TxtDownloads`, `TxtNoPinned`. Checked on screen with ten pinned programs; **not checked**:
+  a click on a tile, the hover, a folder change while it is open, the empty text.
+- **Notification history** (`Notify\ModuleEntry.cpp`, `HistoryLogic.cpp`): nNotify keeps the
+  last `NotifyHistorySize` (20) notifications that arrived, newest first, in memory (gone on a
+  recycle), and gives them as texts: `[NotifyHistory('1', 'title')]` (fields `app`, `title`,
+  `text`, `time`; `'2'` is the one before), `[NotifyCount]`; `!NotifyHistoryClear`. A theme
+  builds its own list from labels: Aurora's `NotifyCenter` (four rows under a bell island).
+  Rows past the last notification are blank. `!NotifyTest` boxes count too.
+- **Two arguments of a text function need a space after the comma**: `[F('a', 'b')]`.
+  `Core\ParsedText.cpp` rejects `[F('a','b')]` and the label then shows the text as written
+  (seen with the first version of the notification centre). Arguments are always in single
+  quotes.
+- **`!<module>Show|Hide|Toggle` take the first token as the window's name.** They used to look up
+  the raw argument text, which never matched a name with a trailing space or quotes (as it
+  arrives from a command line): `!nLabelHide TopBar` did nothing while `!nLabelSetText` worked.
+  `Hide` and `Toggle` now use the window's exit animation when it has one.
+- **Style names**: Aurora's styles are `AuroraIsland`, `AuroraIconButton`, `AuroraUiText`,
+  `AuroraPanel`, `AuroraInnerText`, `AuroraGraph`, `AuroraRing`, `AuroraChip`; none is a prefix
+  of another (the rule in "Theme files").
+- **Checked on the running shell** (2026-11-29, session shell): blur and acrylic on test labels
+  and on Aurora's islands, menu, notification; the fade by pixel samples; the palette following
+  a test wallpaper and back; the control centre on screen, closed by the user's own click; the
+  theme watch with saves of the selected theme, another theme and a picture. **Not checked**:
+  hover fades with a real mouse (a posted `WM_MOUSEMOVE` is followed at once by a mouse-leave,
+  so hover cannot be held without the cursor; pressed can, with a posted `WM_LBUTTONDOWN`);
+  the backdrop on Windows 10; Aurora at a UI scale above 100 %, on top of Explorer, and its
+  taskbar copies on the other monitors; `LSPaletteWatch` with a slideshow wallpaper.
+
 ### Theme files (layout since 2026-11-25)
 - `theme.rc` is a header plus `include` lines; each area has its own file of ~50–150 lines
   (`general.rc`, `styles.rc`, `bar-*.rc`, `popups.rc` = menu skin, `menus.rc`, `notify.rc`…).
@@ -615,11 +749,11 @@ manifest and the plan only describe and report.
   `shell`, or a 32-bit DLL). `items` and `warnings` are always arrays. Fonts count as installed when a
   family name is in the HKLM or HKCU `...\Fonts` registry key or in
   `%LOCALAPPDATA%\Microsoft\Windows\Fonts`.
-- **Where the downloader plugs in.** A switch runs: plan -> (future: download the `missing`
-  items) -> write `theme-select.rc` -> restart. The downloader reads only the plan: it acts on
-  `missing` items, writes into the run folder and asks the shell to recycle; it does not need
-  to know about aliases, because the resolver maps names at load time. Fetching, `sha256`
-  checks and extraction are a follow-up.
+- **Where the downloader plugs in.** A switch runs: plan -> (with `-Fetch`: download the
+  `missing` items, `tools\fetch-theme.ps1`, §2) -> write `theme-select.rc` -> restart. The
+  downloader reads only the plan: it acts on `missing` items and writes into the run folder
+  (`-Recycle` asks the running shell to reload); it does not need to know about aliases,
+  because the resolver maps names at load time.
 - **Desk.dll is refused at runtime** (2026-11-27), on any line, while Explorer's desktop view
   exists (a top-level window with a `SHELLDLL_DefView` child; `ExplorerDesktopIsPresent` in
   `ModuleManager.cpp`): it would take that view (§3). In a session where LiteStep is the shell
@@ -907,6 +1041,47 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
   `SystemParametersInfo(SPI_SETDESKWALLPAPER, ..., SPIF_UPDATEINIFILE|SPIF_SENDCHANGE)` on a
   worker thread; the old code wrote the registry value and broadcast by hand, which makes
   Explorer redraw nothing. Verify through `SPI_GETDESKWALLPAPER` while switching themes.
+- **A video wallpaper (Wallpaper module; 2026-11-29):** `WallpaperVideo "<file>"` plays the file
+  in a loop, without sound, over the primary monitor. **Only when LiteStep is the session's
+  shell**: it is a child of the `LSDesktopBackground` window, which exists only then; next to
+  Explorer the desktop is Explorer's and the setting does nothing (putting a window behind
+  Explorer's icons was not attempted: see §3 on its desktop view). The other monitors keep the
+  picture, which also shows on the primary one until the video starts and if it cannot be played.
+  - `VideoPlayer.{h,cpp}` uses Windows' Media Engine (`IMFMediaEngine`, Media Foundation) in
+    **frame-server mode**: the engine decodes into Direct3D 11 textures (its own device, on the
+    adapter that drives the area's monitor, multithread-protected, shared through an
+    `IMFDXGIDeviceManager`), and a thread of the player waits on `DwmFlush`, asks
+    `OnVideoStreamTick` for a new frame and copies it with `TransferVideoFrame` into a
+    **bit-block** swap chain (`DXGI_SWAP_EFFECT_DISCARD`) of a child window: the part of the
+    picture that covers the area (`VideoLogic::Cover`, std-only, `test_video_logic.py`), as
+    Windows' "Fill" does with a picture. It depends on nothing of LiteStep:
+    `tools\tests\manual\video-player.ps1` builds it with `video-player-harness.cpp` (cl.exe) and
+    plays a file, or an ffmpeg test pattern, in a small window that does not take the keyboard.
+  - **Why not the engine's window mode** (`MF_MEDIA_ENGINE_PLAYBACK_HWND`, the first version):
+    the user saw black flicker, growing over time, on the NVIDIA card, while 28 minutes of pixel
+    sampling and the engine's event log (no error) showed nothing. A screen capture reads DWM's
+    composed frame; the engine's flip-model swap chain can be put on a hardware overlay plane
+    (MPO), mixed later by the display hardware, under LiteStep's translucent icon layer. A
+    bit-block swap chain is never given an overlay plane. Do not go back to window mode or to
+    a flip-model swap chain for the video. (Window mode also kept drawing where the window was
+    when the engine was created, until told otherwise with `UpdateVideoStream`.)
+  - The surface validates its `WM_PAINT` and asks the thread to present the current frame again
+    (a paused video would stay unpainted after an invalidation).
+  - The engine reports from its own threads: the events are posted to the host window
+    (`VideoNotify`). Media Foundation may still hold that object when the module is unloaded,
+    so `Wallpaper.dll` is pinned from the first video on.
+  - Both child windows answer `WM_NCHITTEST` with `HTTRANSPARENT`: the desktop under them keeps
+    its right and middle click. The desktop icons (an `OnDesktop` window) stay above the video.
+  - It pauses while a full-screen program covers the primary monitor
+    (`LM_FULLSCREENACTIVATED`); `!WallpaperVideoPause` / `!WallpaperVideoPlay` do it by hand.
+  - For checks from a script, the background window carries the properties `LSVideoState`
+    (state + 1: 1 loading, 2 playing, 3 paused, 4 failed) and `LSVideoMs` (position + 1),
+    refreshed every two seconds while a video exists.
+  - Checked in a session shell with a six second 1280x720 H.264 file: playing and looping,
+    pause and play, two `!Recycle` (same process, playing again), back to the picture when the
+    setting was removed; on screen it covered the primary monitor under the icons and bars.
+    **Not checked**: CPU and GPU cost over time, a file that cannot be decoded, a display
+    change while it plays, other codecs, a primary monitor that is not at 0,0.
 - **Entry/exit animations (ModuleKit):** `<Prefix>ShowAnimationDuration|Offset|OffsetX` (fade
   and slide in when a hidden window is shown) and `<Prefix>HideAnimationDuration|Offset|OffsetX`,
   used by `Window::HideAnimated(done)` (fade and slide out, then hide and call done; without a
@@ -1264,6 +1439,50 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
   - The keyboard-hook hotkeys (Win+Shift+1..4, Win+Ctrl+arrows, Win+Shift+S) cannot be
     provoked by a test: the hook ignores injected keys, so they need a real key press. The
     user tried them on the final build on 2026-11-28: they work.
+- **Tiling and the active window's border (new module `modules/Tiling`, `Tiling.dll`;
+  2026-11-29):** both off unless a theme asks (Aurora: the border on, tiling on Ctrl+Alt+T).
+  Keys and bangs are listed at the top of `Tiling\ModuleEntry.cpp`.
+  - **Border** (`Border.cpp`, `TilingBorder true`, `TilingBorderColor|Width|Radius|Gap`): a
+    window of its own shaped as a ring (a window region), layered, click-through
+    (`WS_EX_TRANSPARENT`), kept right above the active window and outside its visible edge
+    (DWM's extended frame bounds), so the mouse reaches the window's invisible resize border
+    under it. No ring for a maximized window or one that covers its monitor. It is painted in
+    `WM_PAINT` with `BeginPaint`: a `WM_PAINT` that only validated left everything unpainted
+    except what the first show had erased, and only the top edge had colour (found by
+    `tools\tests\manual\tiling-border.ps1`, which samples the four edges; it takes the keyboard
+    for two seconds and so waits for an idle machine).
+  - **Tiling** (`TilingEnabled true`): `TilingLayout Dwindle|MasterStack|Columns|Grid|Monocle`,
+    `TilingRatio`, `TilingOuterGap`, `TilingInnerGap`, `TilingNewWindow End|Master`. What is
+    tiled: visible, resizable top-level windows with a title bar that are not minimized,
+    maximized, owned, tool windows, cloaked, LiteStep's own, run as administrator (as in Frames:
+    Windows refuses to move them and says nothing), or parked by nVWM (outside every monitor).
+    `TilingDefault Tile|Float` and `*TilingRule Float|Tile Class|Exe|Title <text>` (first match
+    wins) choose; `TilingDefault Float` plus `Tile` rules is how it was tested on a desktop in
+    use without touching the user's windows.
+  - The rectangles are `TilingLogic.cpp` (std-only, `test_tiling_logic.py`): never overlapping,
+    inside the work area, odd pixels to the last row or column. A window is placed by its
+    *visible* rectangle: `WithInvisibleBorder` grows the target by the margins between
+    `GetWindowRect` and the extended frame bounds.
+  - **When it lays out**: only when the set or order of a monitor's tiled windows changes
+    (show, hide, destroy, minimize, cloak events, a 1 s watchdog for maximize and monitor
+    changes), on a bang, or when a drag ends (`EVENT_SYSTEM_MOVESIZEEND`: the window changes
+    places with the one under the mouse, and everything snaps back). Not on every move: a
+    window with a minimum size never reaches its rectangle and would be moved for ever.
+    Moves are `SWP_ASYNCWINDOWPOS`.
+  - **`!TilingOff` puts every window back** where it was before it was first tiled. That place
+    is kept on the window itself (properties `LSTileHomePos` / `LSTileHomeSize`, 32 + 32 bits
+    each, plus a bias so a stored value is never 0), so it survives a recycle; on unload the
+    windows stay where they are.
+  - Checked with three test windows (2026-11-29): Dwindle with 10 px gaps to the pixel, the
+    relayout when one closed, `!TilingOff` back to the exact first rectangles, `!TilingOn`.
+    The border: the four edges pure red in the manual test. **Not checked**: real programs
+    (minimum sizes, Electron), the drag swap, `!TilingLayout|Ratio|Swap|Focus|Float` (they act
+    on the monitor of the active window, which was the user's), several monitors, nVWM desktop
+    switches while tiled.
+  - To load a module that the selected theme does not load, for a test:
+    `litestep.exe "!ReloadModule <run folder>\Tiling.dll"` (there is no `!LoadModule` bang), after
+    a `!Recycle` that has read its settings from personal.rc. A `LoadModule` line in personal.rc
+    would come before the theme's `Core.dll`.
 - **StartMenu `.icon=` parsing:** `StartMenu/ModuleEntry.cpp` now parses a leading
   `.icon="file,idx"` token on menu entries (previously only nPopup did), passing the icon to
   Command/Folder items.
@@ -1282,6 +1501,12 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
   by relative placement (edges/corners) and styling, not by pixel-identical coordinates.
 - **Build logs** (`build*.log`) and `step.rc.bak-*` in the working tree are throwaway; don't
   commit them.
+- **The V8 in Core is switched off.** `Core\Scripting.cpp`'s `InitV8` returns false and the
+  copy under `External\v8` speaks the 2013 API: "V8 is embedded" does not mean themes can be
+  scripted. The 2026-11-29 roadmap chose declarative pieces in `.rc` (meters, month view,
+  panels) instead; a small engine (QuickJS-ng) is a later option.
+- **A changed ModuleKit header rebuilds every module (about four minutes).** Batch such changes
+  and build once; a module of its own (`Label`, `Tiling`) builds in seconds.
 - The user authorized source changes to achieve parity ("Si necesitas cambiar el source
   hazlo"). Prefer a robust source fix over a theme-only workaround when the bug is in the
   engine (e.g. the `lines=0` clamp vs. just resizing the bar).
@@ -1329,7 +1554,8 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
   header box (`MMMenuLnk*` in theme.rc) was not visually verified.
 
 - **Theme installation follow-ups** (§5 "Theme installation", §6 resolver): the downloader
-  of `missing` plan items; a 32-bit DLL named
+  exists (`tools\fetch-theme.ps1`) but no theme's manifest has a real `url` yet, and it has
+  only run against local files; a 32-bit DLL named
   by a `LoadModule` line still shows `Module::Init`'s modal (only `*Net` lines are skipped);
   translating classic module configuration is a non-goal. (A classic theme without Core now
   gets it implicitly, see §5.)
