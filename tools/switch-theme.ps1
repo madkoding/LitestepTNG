@@ -18,7 +18,11 @@
 param(
     [string]$Theme,
     [string]$LiteStepDir,
-    [switch]$NoRestart
+    [switch]$NoRestart,
+    # Download what the plan lists as missing (tools\fetch-theme.ps1) before switching;
+    # -Fonts also installs the theme's fonts for this user.
+    [switch]$Fetch,
+    [switch]$Fonts
 )
 
 $ErrorActionPreference = 'Stop'
@@ -50,6 +54,13 @@ try {
     $null = Write-ThemePlan $plan $LiteStepDir
     Show-ThemePlan $plan
     $missing = @($plan.items | Where-Object { $_.status -eq 'missing' })
+    if ($Fetch -and $missing.Count) {
+        $fetchArgs = @{ Theme = $Theme; LiteStepDir = $LiteStepDir }
+        if ($Fonts) { $fetchArgs.Fonts = $true }
+        & (Join-Path $PSScriptRoot 'fetch-theme.ps1') @fetchArgs
+        $plan = Get-ThemePlan -ThemeDir (Join-Path $themesDir $Theme) -LiteStepDir $LiteStepDir
+        $missing = @($plan.items | Where-Object { $_.status -eq 'missing' })
+    }
     if ($missing.Count) {
         Write-Warning "$($missing.Count) item(s) missing ($(($missing | ForEach-Object { $_.name }) -join ', ')); switching anyway; the theme loads without them, minus the parts that need them."
     }

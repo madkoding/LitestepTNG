@@ -395,6 +395,8 @@ function Get-ThemePlan {
             $note = Get-JsonProperty $entry 'note'
             if ($note) { $item.note = $note }
             $item.url = Get-JsonProperty $entry 'url'
+            # For fetch-theme.ps1, which installs nothing without a checksum.
+            $item.sha256 = Get-JsonProperty $entry 'sha256'
             $items.Add($item)
         }
     }

@@ -52,7 +52,7 @@ themes/<Name>/     one folder per theme: theme.rc lists the theme's area files (
 config/            look-free pieces themes include: menus\ (programs, Windows settings,
                    capture, session, media), hotkeys.rc, media-players.rc, module-map.rc
                    (classic module names -> nModules; see §5)
-tools/             deploy.ps1, smoke-test.ps1, switch-theme.ps1, install-theme.ps1, theme-plan.ps1
+tools/             deploy.ps1, smoke-test.ps1, switch-theme.ps1, install-theme.ps1, fetch-theme.ps1, theme-plan.ps1
                    (common.ps1 finds the run folder), rc_effective.py (what a theme configures;
                    see §5), tests\ (python -m unittest)
 ```
@@ -111,9 +111,21 @@ the modules may have changed; a plan that fails is only a warning.
 - The plan is `<run folder>\plans\<Theme>.json`, one per theme (a shared file would keep only
   the last theme deployed). Format, statuses and the downloader's contract are in §5
   "Theme installation".
-- Nothing here downloads. A classic theme's `*NetLoadModule` lines used to fetch modules from
-  a mirror that no longer exists; now they go through the module map (§5) and what is still
-  missing is only reported.
+- Installing and switching download nothing by themselves. A classic theme's `*NetLoadModule`
+  lines used to fetch modules from a mirror that no longer exists; now they go through the
+  module map (§5) and what is still missing is reported.
+- **`tools\fetch-theme.ps1 "<Name>" [-Fonts] [-Recycle]`** (since 2026-11-29) is the downloader:
+  it reads the plan and fetches the `missing` items that carry a `url`;
+  `switch-theme.ps1 "<Name>" -Fetch [-Fonts]` runs it between the plan and the switch. https only
+  (`-AllowInsecure` adds http and file, for a mirror or a test); nothing is installed without a
+  `sha256` that the download matches; a module is a 64-bit DLL or a zip holding exactly one
+  `<name>.dll` (only that entry is taken out, through a stream); a font is a .ttf / .otf / .ttc
+  or a zip of them, installed for the user only with `-Fonts` (copied to
+  `%LOCALAPPDATA%\Microsoft\Windows\Fonts` and registered under HKCU); nothing that exists is
+  overwritten; a download stays under `%TEMP%` until it has passed every check. The plan now
+  carries `sha256` for fonts too (`requires.fonts[].sha256` in the manifest). Exit code 1 when
+  an item was refused. `test_fetch_theme.py` covers it with `file:` urls and a scratch font
+  folder (`-FontDir`); **a real https download and a real font registration were not run.**
 
 ### Personal content stays out of the repo
 Nothing that belongs to one person or one computer goes into tracked files: no user names,
@@ -701,11 +713,11 @@ manifest and the plan only describe and report.
   `shell`, or a 32-bit DLL). `items` and `warnings` are always arrays. Fonts count as installed when a
   family name is in the HKLM or HKCU `...\Fonts` registry key or in
   `%LOCALAPPDATA%\Microsoft\Windows\Fonts`.
-- **Where the downloader plugs in.** A switch runs: plan -> (future: download the `missing`
-  items) -> write `theme-select.rc` -> restart. The downloader reads only the plan: it acts on
-  `missing` items, writes into the run folder and asks the shell to recycle; it does not need
-  to know about aliases, because the resolver maps names at load time. Fetching, `sha256`
-  checks and extraction are a follow-up.
+- **Where the downloader plugs in.** A switch runs: plan -> (with `-Fetch`: download the
+  `missing` items, `tools\fetch-theme.ps1`, §2) -> write `theme-select.rc` -> restart. The
+  downloader reads only the plan: it acts on `missing` items and writes into the run folder
+  (`-Recycle` asks the running shell to reload); it does not need to know about aliases,
+  because the resolver maps names at load time.
 - **Desk.dll is refused at runtime** (2026-11-27), on any line, while Explorer's desktop view
   exists (a top-level window with a `SHELLDLL_DefView` child; `ExplorerDesktopIsPresent` in
   `ModuleManager.cpp`): it would take that view (§3). In a session where LiteStep is the shell
@@ -1463,7 +1475,8 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
   header box (`MMMenuLnk*` in theme.rc) was not visually verified.
 
 - **Theme installation follow-ups** (§5 "Theme installation", §6 resolver): the downloader
-  of `missing` plan items; a 32-bit DLL named
+  exists (`tools\fetch-theme.ps1`) but no theme's manifest has a real `url` yet, and it has
+  only run against local files; a 32-bit DLL named
   by a `LoadModule` line still shows `Module::Init`'s modal (only `*Net` lines are skipped);
   translating classic module configuration is a non-goal. (A classic theme without Core now
   gets it implicitly, see §5.)
