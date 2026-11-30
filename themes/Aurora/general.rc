@@ -63,6 +63,7 @@ LoadModule $LiteStepDir$SysTray.dll
 LoadModule $LiteStepDir$TaskBar.dll
 LoadModule $LiteStepDir$TaskSwitcher.dll
 LoadModule $LiteStepDir$Label.dll
+LoadModule $LiteStepDir$Icon.dll
 LoadModule $LiteStepDir$StartMenu.dll
 LoadModule $LiteStepDir$Notify.dll
 LoadModule $LiteStepDir$Update.dll
@@ -76,9 +77,9 @@ LoadModule $LiteStepDir$Tiling.dll
 ; LiteStep corre sobre Explorer: el escritorio y el fondo son los de Windows
 ; (Configuracion > Personalizacion). El tema no trae fondo propio: se respeta el que
 ; elijas en Windows (con ThemeWallpaper "<archivo>" se le puede dar uno).
-; nCore oculta la barra de tareas de Windows y reserva el sitio de las barras del tema:
-; las islas de arriba y las de abajo (8 + 40 + 8).
-ReserveScreenTop 56
+; nCore oculta la barra de tareas de Windows y reserva el sitio de las islas de abajo
+; (8 + 40 + 8). Arriba no hay nada: las ventanas maximizadas llegan al borde.
+ReserveScreenTop 0
 ReserveScreenBottom 56
 
 ; Clics sobre el escritorio de Windows (los intercepta nHotKey; con MAYUS pasan a Windows).

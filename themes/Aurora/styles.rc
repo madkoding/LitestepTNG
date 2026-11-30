@@ -43,16 +43,6 @@ AuroraInnerTextFontColor $TextColor$
 AuroraInnerTextTextAlign Center
 AuroraInnerTextTextVerticalAlign Middle
 
-; A small graph of the last minute with its number over it (<Label>Meter "[CPU]").
-AuroraGraphGroup AuroraInnerText
-AuroraGraphFontSize 10
-AuroraGraphMeterStyle Graph
-AuroraGraphMeterColor $AccentColor$
-AuroraGraphMeterThickness 1.5
-AuroraGraphMeterSamples 46
-AuroraGraphMeterY 6
-AuroraGraphMeterHeight -4
-
 ; A ring with its number in the middle.
 AuroraRingGroup AuroraInnerText
 AuroraRingMeterStyle Ring

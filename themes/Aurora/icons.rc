@@ -1,0 +1,56 @@
+;  ==============================================================================
+;  Desktop icons (Icon.dll): the Desktop folder over the whole work area, from the
+;  top left corner downwards, as Windows places them. They replace the icons that
+;  Windows draws (those do not follow LiteStep's UI scale), which are hidden while
+;  these show. Drag one to any free place: the order is remembered.
+;    IconsHidden true                   in personal.rc: no icons (Windows' come back)
+;    !DesktopIcons [show|hide|toggle]   the same, at once
+;  Double click opens; right click on an icon: its Windows menu; on the empty
+;  desktop: the theme's menu.
+;  ==============================================================================
+*nIcon Icons
+IconsHidden false
+IconsOnDesktop true
+IconsReplaceExplorerIcons true
+IconsFolder Desktop
+; The work area: from the top edge down to the bottom islands, with the islands' margin.
+IconsX $IslandMargin$
+IconsY $IslandMargin$
+IconsWidth 100%-16
+IconsHeight 100%-72
+IconsColor #00000000
+IconsStart TopLeft
+IconsPrimaryDirection Vertical
+IconsColumnSpacing 4
+IconsRowSpacing 4
+IconsPaddingLeft 0
+IconsPaddingTop 0
+IconsPaddingRight 0
+IconsPaddingBottom 0
+IconsOn RightClickUp None !PopupContext
+IconsOn MiddleClickUp None !PopupStartMenu
+
+IconsTileWidth 84
+IconsTileHeight 84
+IconsIconSize 40
+IconsIconOffsetTop 6
+IconsIconColor #00000000
+IconsIconCornerRadiusX 6
+IconsIconCornerRadiusY 6
+IconsIconFont $UIFont$
+IconsIconFontSize 11
+IconsIconFontColor $TextColor$
+IconsIconTextShadowColor #C0000000
+IconsIconTextShadowOffsetX 0
+IconsIconTextShadowOffsetY 1
+IconsIconTextShadowBlur 3
+IconsIconTextAlign Center
+IconsIconTextVerticalAlign Top
+IconsIconTextOffsetTop 50
+IconsIconTextOffsetLeft 2
+IconsIconTextOffsetRight 2
+IconsIconWordWrapping Wrap
+IconsIconHoverColor $BarHover$
+IconsIconSelectedColor $BarPressed$
+IconsIconFocusedColor $BarHover$
+IconsIconTransitionDuration $FadeTime$
