@@ -555,7 +555,10 @@ LiteStepTNG at the level of 2026 customised desktops (Hyprland + Quickshell, See
 breaking existing configurations**: every key below defaults to off or to the old behaviour, and
 the four older themes are untouched (their `rc_effective.py` dumps are equal before and after).
 The theme that uses all of it is **Aurora** (`themes\Aurora`, built from the former Glass): floating
-islands 8 px from the edges, each its own window.
+islands 8 px from the edges, each its own window. Since 2026-11-30 only at the bottom (the user
+found the top bar redundant): start, tasks as icons only, a tray that grows left from a fixed
+right edge, the bell, the clock; its own desktop icons (`icons.rc`, Icon.dll), because the ones
+Windows draws do not follow LiteStep's UI scale.
 - **Backdrop** (`ModuleKit\Backdrop.cpp`; top-level windows): `<Prefix>Backdrop none|blur|acrylic`,
   `BackdropTint <colour>` (acrylic only), `BackdropCorner none|small|round` (DWM rounds the
   window: 4 / 8 px; pair it with `CornerRadiusX/Y` of the same size so the shadow matches).
@@ -620,7 +623,9 @@ islands 8 px from the edges, each its own window.
   with their names, in name order (without " - Shortcut" and its translations); a click opens
   one (`LSExecuteEx`, then `TilesLaunchCommand`). Keys in the header of `Tiles.hpp`. Icons come
   from the system image list (extra large, jumbo only above 48 px: a program with small icons
-  only comes out of the jumbo list as a 32 px icon in a corner) and are the label's overlays,
+  only comes out of the jumbo list as a 32 px icon in a corner, so such an icon (nothing
+  visible outside its top-left 48 px) falls back to the extra large one; at 200 % every tile
+  asks for more than 48 px) and are the label's overlays,
   so such a label has no overlays of its own. The folder is looked at every two seconds
   (its time changes when a shortcut is added or removed). Aurora's **start panel**
   (`startmenu.rc`, left click on the start button; right click = the classic
@@ -634,7 +639,7 @@ islands 8 px from the edges, each its own window.
   last `NotifyHistorySize` (20) notifications that arrived, newest first, in memory (gone on a
   recycle), and gives them as texts: `[NotifyHistory('1', 'title')]` (fields `app`, `title`,
   `text`, `time`; `'2'` is the one before), `[NotifyCount]`; `!NotifyHistoryClear`. A theme
-  builds its own list from labels: Aurora's `NotifyCenter` (four rows under a bell island).
+  builds its own list from labels: Aurora's `NotifyCenter` (four rows above the bell island next to the clock).
   Rows past the last notification are blank. `!NotifyTest` boxes count too.
 - **Two arguments of a text function need a space after the comma**: `[F('a', 'b')]`.
   `Core\ParsedText.cpp` rejects `[F('a','b')]` and the label then shows the text as written

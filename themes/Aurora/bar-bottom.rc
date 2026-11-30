@@ -1,6 +1,7 @@
 ; ==============================================================================
-;  BOTTOM   [start] [ ....... tasks ....... ] [ tray ] [ clock ]
-;  Four islands, 8 px from the screen edge and from each other.
+;  BOTTOM   [start] [ tasks: icons only ]          [ tray ] [bell] [ clock ]
+;  Islands 8 px from the screen edge and from each other. The tray grows to the left
+;  with its icons; the task island stops short of the widest tray it leaves room for.
 ; ==============================================================================
 *nLabel StartButton
 StartButtonGroup AuroraIconButton
@@ -37,7 +38,8 @@ SBDot6Y 26
 TaskbarMainMonitor primary
 TaskbarMainX 64
 TaskbarMainY 100%-48
-TaskbarMainWidth 100%-564
+; 64 (start) + room for a tray of up to 20 icons (580) + bell + clock (228) + gaps.
+TaskbarMainWidth 100%-880
 TaskbarMainHeight $IslandHeight$
 TaskbarMainAlwaysOnTop true
 ; Con varias pantallas, una copia de la barra en cada una con las ventanas de esa pantalla
@@ -59,8 +61,10 @@ TaskbarMainPaddingBottom 3
 TaskbarMainPrimaryDirection Horizontal
 TaskbarMainStart TopLeft
 TaskbarMainColumnSpacing 4
-TaskbarMainButtonWidth 220
-TaskbarMainButtonMaxWidth 220
+; Icons only: square buttons, the title is drawn transparent (the hover preview and
+; the window itself say which one it is).
+TaskbarMainButtonWidth 40
+TaskbarMainButtonMaxWidth 40
 TaskbarMainButtonHeight 34
 TaskbarMainButtonMaxHeight 34
 TaskbarMainButtonColor #00000000
@@ -68,20 +72,18 @@ TaskbarMainButtonCornerRadiusX 6
 TaskbarMainButtonCornerRadiusY 6
 TaskbarMainButtonFont $UIFont$
 TaskbarMainButtonFontSize 12
-TaskbarMainButtonFontColor $TextDim$
+TaskbarMainButtonFontColor #00000000
 TaskbarMainButtonTextAlign Left
 TaskbarMainButtonTextVerticalAlign Middle
-TaskbarMainButtonTextOffsetLeft 36
-TaskbarMainButtonTextOffsetRight 8
 TaskbarMainButtonIconSize 20
-TaskbarMainButtonIconX 8
+TaskbarMainButtonIconX 10
 TaskbarMainButtonIconY 7
 TaskbarMainButtonHoverColor $BarHover$
-TaskbarMainButtonHoverFontColor $TextColor$
+TaskbarMainButtonHoverFontColor #00000000
 TaskbarMainButtonActiveColor $BarPressed$
-TaskbarMainButtonActiveFontColor $TextColor$
+TaskbarMainButtonActiveFontColor #00000000
 TaskbarMainButtonActiveHoverColor $BarPressed$
-TaskbarMainButtonMinimizedFontColor #FF9A9A9A
+TaskbarMainButtonMinimizedFontColor #00000000
 TaskbarMainButtonFlashingColor #FFB06A00
 TaskbarMainOn MiddleClickUp None !Recycle
 ; Vistas previas (miniaturas DWM) al pasar sobre una tarea
@@ -106,9 +108,11 @@ TaskbarMainThumbnailCornerRadiusY 8
 TaskbarMainThumbnailFontColor #00000000
 
 *nTray TrayDock
-TrayDockX 100%-492
+; Right edge fixed at 100%-220 (left of the bell); it starts one icon wide and grows left.
+TrayDockX 100%-264
 TrayDockY 100%-48
-TrayDockWidth 320
+TrayDockWidth 44
+TrayDockMinWidth 44
 TrayDockHeight $IslandHeight$
 TrayDockAlwaysOnTop true
 TrayDockColor $BarColor$
@@ -127,6 +131,17 @@ TrayDockRowSpacing 2
 TrayDockOverflowAction SizeLeft
 TrayDockIconSize 20
 TrayDockOn RightClickUp None !PopupTray
+
+; The notification centre (widgets.rc).
+*nLabel Bell
+BellGroup AuroraIconButton
+BellX 100%-212
+BellY 100%-48
+BellWidth 40
+BellHeight $IslandHeight$
+BellFontSize 13
+BellText ""
+BellOn LeftClickUp None !nLabelToggle NotifyCenter
 
 *nLabel ClockTime
 ClockTimeGroup AuroraUiText

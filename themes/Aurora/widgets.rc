@@ -194,31 +194,22 @@ CCNextOn LeftClickUp None !MediaNext
 ;  nNotify keeps what has arrived (NotifyHistorySize) and gives it as texts:
 ;    [NotifyHistory('1', 'title')]   app | title | text | time of the newest one
 ;    [NotifyCount]                  how many it keeps
-;  Open and close it:  !nLabelToggle NotifyCenter     Forget them:  !NotifyHistoryClear
+;  Open and close it:  !nLabelToggle NotifyCenter (the bell next to the clock does)
+;  Forget them:  !NotifyHistoryClear
 ; ==============================================================================
-*nLabel TopBell
-TopBellGroup AuroraIconButton
-TopBellX 100%-180
-TopBellY $IslandMargin$
-TopBellWidth 40
-TopBellHeight $IslandHeight$
-TopBellFontSize 13
-TopBellText ""
-TopBellOn LeftClickUp None !nLabelToggle NotifyCenter
-
 *nLabel NotifyCenter
 NotifyCenterGroup AuroraPanel
 NotifyCenterX 100%-368
-NotifyCenterY 56
+NotifyCenterY 100%-360
 NotifyCenterWidth 360
 NotifyCenterHeight 304
 NotifyCenterHidden true
 NotifyCenterText ""
 NotifyCenterDismissOnClickOutside true
 NotifyCenterShowAnimationDuration 180
-NotifyCenterShowAnimationOffset -14
+NotifyCenterShowAnimationOffset 14
 NotifyCenterHideAnimationDuration 140
-NotifyCenterHideAnimationOffset -14
+NotifyCenterHideAnimationOffset 14
 *NotifyCenterOverlayLabel NCCount NCClear NCWho1 NCTitle1 NCText1 NCWho2 NCTitle2 NCText2 NCWho3 NCTitle3 NCText3 NCWho4 NCTitle4 NCText4
 
 NCCountGroup AuroraInnerText
