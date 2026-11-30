@@ -14,6 +14,7 @@
 #include <commoncontrols.h>
 #include <windowsx.h>
 #include <algorithm>
+#include <vector>
 #include <memory>
 
 namespace {
@@ -30,6 +31,43 @@ namespace {
     }
   }
 
+  // True when every visible pixel of a 32-bit icon lies inside its top-left corner x corner
+  // square: what the jumbo list gives for a program that has no large icon.
+  bool OnlyInCorner(HICON icon, int corner) {
+    ICONINFO ii = {};
+    if (!GetIconInfo(icon, &ii)) {
+      return false;
+    }
+    bool result = false;
+    BITMAP bm = {};
+    if (ii.hbmColor && GetObject(ii.hbmColor, sizeof(bm), &bm) && bm.bmWidth > corner) {
+      BITMAPINFO bi = {};
+      bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+      bi.bmiHeader.biWidth = bm.bmWidth;
+      bi.bmiHeader.biHeight = -bm.bmHeight;
+      bi.bmiHeader.biPlanes = 1;
+      bi.bmiHeader.biBitCount = 32;
+      bi.bmiHeader.biCompression = BI_RGB;
+      std::vector<DWORD> px(size_t(bm.bmWidth) * bm.bmHeight);
+      HDC dc = GetDC(nullptr);
+      if (GetDIBits(dc, ii.hbmColor, 0, bm.bmHeight, px.data(), &bi, DIB_RGB_COLORS)) {
+        result = true;
+        for (int y = 0; y < bm.bmHeight && result; ++y) {
+          for (int x = 0; x < bm.bmWidth; ++x) {
+            if ((x >= corner || y >= corner) && (px[size_t(y) * bm.bmWidth + x] >> 24) != 0) {
+              result = false;
+              break;
+            }
+          }
+        }
+      }
+      ReleaseDC(nullptr, dc);
+    }
+    if (ii.hbmColor) DeleteObject(ii.hbmColor);
+    if (ii.hbmMask) DeleteObject(ii.hbmMask);
+    return result;
+  }
+
   // The icon Explorer shows for a file (a shortcut: its target's, without the arrow), at
   // least `size` px when Windows has one that large. The caller destroys it.
   HICON ShellIcon(const std::wstring &path, int size) {
@@ -38,12 +76,26 @@ namespace {
       return nullptr;
     }
     // Jumbo (256) only when it is needed: a program with small icons only comes out of the
-    // jumbo list as a 32 px icon in the corner of an empty square.
-    IImageList *list = nullptr;
+    // jumbo list as a 32 px icon in the corner of an empty square. At a UI scale of 200 %
+    // every tile needs more than 48 px, so such an icon falls back to the 48 px one.
     HICON icon = nullptr;
-    if (SUCCEEDED(SHGetImageList(size > 48 ? SHIL_JUMBO : SHIL_EXTRALARGE, IID_PPV_ARGS(&list)))) {
-      list->GetIcon(info.iIcon, ILD_TRANSPARENT, &icon);
-      list->Release();
+    if (size > 48) {
+      IImageList *list = nullptr;
+      if (SUCCEEDED(SHGetImageList(SHIL_JUMBO, IID_PPV_ARGS(&list)))) {
+        list->GetIcon(info.iIcon, ILD_TRANSPARENT, &icon);
+        list->Release();
+      }
+      if (icon && OnlyInCorner(icon, 48)) {
+        DestroyIcon(icon);
+        icon = nullptr;
+      }
+    }
+    if (!icon) {
+      IImageList *list = nullptr;
+      if (SUCCEEDED(SHGetImageList(SHIL_EXTRALARGE, IID_PPV_ARGS(&list)))) {
+        list->GetIcon(info.iIcon, ILD_TRANSPARENT, &icon);
+        list->Release();
+      }
     }
     return icon;
   }
