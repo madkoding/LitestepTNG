@@ -8,6 +8,11 @@
 #include <cstdlib>
 #include <string>
 
+// Built twice by the test (/DFAKE_V=1 and 2), so the log shows which files an update left.
+#ifndef FAKE_V
+#define FAKE_V 0
+#endif
+
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
   wchar_t log[MAX_PATH];
   GetModuleFileNameW(nullptr, log, MAX_PATH);
@@ -43,7 +48,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
     SetEvent(quit);
     return 0;
   }
-  write(L"start");
+  write(L"start v" + std::to_wstring(FAKE_V));
   const DWORD error = quit ? 0 : GetLastError();
   const DWORD result = WaitForSingleObject(quit, 5 * 60 * 1000);
   if (result != WAIT_OBJECT_0) {
