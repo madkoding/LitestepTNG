@@ -160,10 +160,26 @@ cleared, or uninstalling, deletes the value only if it still names this copy, so
 user picked since is kept. It never overwrites
 `theme-select.rc`, and stops only the LiteStep running from its own folder (`!Quit`
 first, so Explorer's taskbar comes back; kill as a last resort).
+**Installing over a running LiteStep** (since 2026-11-30): LiteStep is **not** stopped before the
+copy. As the session's shell, Windows starts it again about a second after it exits (Winlogon's
+`AutoRestartShell`, 1 by default): the 0.26.6 installer stopped it first, the old litestep.exe
+came back, loaded every module, and the silent setup found its files in use ("The existing file
+appears to be in use", then "Defaulting to Abort"; the user saw it). Now `PrepareToInstall` moves
+the folder's `.exe` / `.dll` files (not `unins*`) into `.update-old\<time>\` — Windows lets a
+running program's files be renamed, not overwritten — so the new files go in under free names
+while the old LiteStep keeps running from the moved ones. At `ssPostInstall` every litestep.exe
+whose path is under the folder (moved or not) is asked to quit, killed after 8 s, and
+`.update-old` is deleted; anything Windows restarts after that is the new version. If the
+install fails, `DeinitializeSetup` moves the files back (Setup has rolled back its own) and the
+running LiteStep is never touched. `[UninstallDelete]` removes a leftover `.update-old`.
 **Update mode** (`/LSUPDATE=1`, what nUpdate runs, silently; since 2026-11-29): LiteStep is
 stopped with `!Quit keepshell` (a session shell keeps its ShellAppRuntime host instead of being
-handed to Explorer), the shell value is never removed, and `DeinitializeSetup` starts LiteStep
-again whatever happened to the install (from the new files, or the old ones if copying failed).
+handed to Explorer), the shell value is never removed, and LiteStep runs again: when the user's
+Winlogon `Shell` names this copy the setup waits up to 10 s for Windows to restart it (starting
+one too would restart LiteStep twice: a manual start replaces the running one), else, or if
+nothing came, it starts it itself. `/LSRESPAWNWAIT=<s>` sets that wait (for the manual test).
+`/DTestBuild` (ISCC) builds the setup with another AppId and name, so a test install never takes
+a real one's registration or Start menu entry.
 `package.ps1` also writes `version.txt` into the package (`version=`, and `repo=` from
 `-RepoUrl`) and `dist\SHA256SUMS.txt` (sha256sum format, the zip and the setup), which the
 release publishes with the rest of `dist\`.
@@ -1517,10 +1533,11 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
     release's `LiteStepTNG-<version>-x64-setup.exe` into `%TEMP%\LiteStepTNG-update\`, hashing
     while it writes (BCrypt), and runs the setup only if the hash is the listed one:
     `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCANCEL /LSUPDATE=1 /LOG=...\setup.log`. The
-    installer's update mode (§2) closes LiteStep with `!Quit keepshell`
-    (`LR_QUIT_KEEPSESSION` in `lsapidefines.h`: `m_bHandShellToExplorer` stays false, `Stop()`
-    only closes its handle to the host), installs and starts LiteStep again, which finds the
-    host (`_FindRunningShellHost`). A release without `SHA256SUMS.txt` (0.26.5 and earlier) is
+    installer's update mode (§2) moves the files in use aside, installs, then closes every
+    LiteStep of the folder with `!Quit keepshell` (`LR_QUIT_KEEPSESSION` in `lsapidefines.h`:
+    `m_bHandShellToExplorer` stays false, `Stop()` only closes its handle to the host) and makes
+    sure the new one runs (Windows restarts a session shell itself), which finds the host
+    (`_FindRunningShellHost`). A release without `SHA256SUMS.txt` (0.26.5 and earlier) is
     never installed, only offered as a page. The checksums come from the same release, so they
     catch a broken or swapped download, not a compromised repository (the setup is not signed).
   - `[LiteStepVersion]` gives the stamp's version, `dev` without one. The menus have *Check for
@@ -1532,10 +1549,15 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
     `tools\tests\manual\update-net.ps1` (Net.cpp and UpdateLogic built on their own: the real
     0.26.5 setup downloaded through GitHub's redirect, its hash equal to `Get-FileHash`, a too
     small limit and plain http refused); `tools\tests\manual\update-installer.ps1` (the real
-    `.iss` built around a stand-in litestep.exe that logs what it is asked, installed under
-    %TEMP% with no task: the update logged `start / !Quit keepshell / quit / start`, the
-    uninstall `!Quit`, the user's Shell and Run values unchanged; it refuses to run when LiteStep
-    TNG is installed on the account); `!Quit keepshell` on the real session (LiteStep gone in
+    `.iss`, `/DTestBuild`, built around two versions of a stand-in litestep.exe that logs what it
+    is asked and which version it is, installed under %TEMP% with no task; 2026-11-30: an update
+    with the stand-in running replaced its file in use; with a job restarting the stand-in as
+    soon as none runs, as Windows does for the session's shell, the update ended with exactly
+    one copy of the new version; an update made to fail (a file held open) put the moved files
+    back and left the running copy alone; the uninstall sent `!Quit`; the user's Shell and Run
+    values unchanged. The same test against the 0.26.6 `.iss` (`-Script`) failed as the user
+    saw: "file in use", Abort, the old version running twice); `!Quit keepshell` on the real
+    session (LiteStep gone in
     1.3 s, ShellAppRuntime the same process, no explorer.exe, a new litestep took the session
     with the video wallpaper playing). **Not checked:** a whole update from one published
     release to the next (the first release with nUpdate is the first that can be updated; the
