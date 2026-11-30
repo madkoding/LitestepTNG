@@ -21,6 +21,10 @@ struct ToastData {
   std::wstring body;
   // When the notification was raised (UTC).
   FILETIME time;
+  // Boxes made by !NotifyShow: what a click runs (a bang or a program; empty = go to the
+  // app), and a name that replaces the box shown before under the same name.
+  std::wstring command;
+  std::wstring key;
 };
 
 namespace Listener {

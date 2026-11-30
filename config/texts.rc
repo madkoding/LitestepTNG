@@ -18,3 +18,13 @@ OSDDesktopText "$TxtDesktop$"
 ; Program launcher (Launcher.dll): the empty text field, and a search that finds nothing
 LauncherPlaceholderText "$TxtLauncherSearch$"
 LauncherEmptyText "$TxtLauncherNoResults$"
+; Updates (Update.dll): the boxes it shows through nNotify; "%v" is the version
+UpdateTitleText "$TxtUpdateTitle$"
+UpdateAvailableText "$TxtUpdateAvailable$"
+UpdateAvailableManualText "$TxtUpdateAvailableManual$"
+UpdateDownloadingText "$TxtUpdateDownloading$"
+UpdateInstallingText "$TxtUpdateInstalling$"
+UpdateUpToDateText "$TxtUpdateUpToDate$"
+UpdateFailedText "$TxtUpdateFailed$"
+UpdateCheckFailedText "$TxtUpdateCheckFailed$"
+UpdateDevelopmentText "$TxtUpdateDevelopment$"

@@ -347,6 +347,11 @@ typedef struct LSDESKTOPINFO
 #define LR_MSSHUTDOWN               3
 #define LR_EXPLORER                 4
 
+// lParam of LM_RECYCLE / LR_QUIT ("!Quit keepshell"): when LiteStep is the session's shell,
+// quit without handing the session to Explorer, because a new LiteStep is about to start
+// (the installer updating it). The shell host keeps running and the new LiteStep finds it.
+#define LR_QUIT_KEEPSESSION         0x4B505348  // 'KPSH'
+
 
 //-----------------------------------------------------------------------------
 // LM_UN/RELOADMODULE DEFINES

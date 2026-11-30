@@ -78,6 +78,12 @@ is started again.
   windows that have a standard title bar.
 - **Wallpaper:** a theme may bring its own (`ThemeWallpaper`); otherwise the wallpaper you
   choose in Windows is used.
+- **Updates** (`Update`): when a new version is published, a notification says so; click it
+  and LiteStep downloads the installer, checks it against the release's checksums, installs
+  it and restarts, keeping your settings, theme and shell choice. It looks every six hours
+  (`UpdateCheckHours`, `UpdateAutoCheck false` turns it off) and from the menu's *Check for
+  updates* (`!UpdateCheck`). A copy unpacked from the zip is told about the new version and
+  the click opens the download page.
 
 ### Personal settings
 
