@@ -34,6 +34,7 @@ include "$LiteStepDir$config\menus\apps.rc"
 *Popup "$TxtScale$" Folder
 include "$LiteStepDir$config\menus\scale.rc"
 *Popup ~Folder
+*Popup "$TxtCheckUpdates$" !UpdateCheck
 *Popup ~New
 
 *Popup !New !PopupTray

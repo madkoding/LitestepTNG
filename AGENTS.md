@@ -35,6 +35,7 @@ modules/           the nModules module DLLs (see list below)
   Label/ Clock/    nLabel / clock labels
   HotKey/ VWM/ Icon/ Panels/ Wallpaper/ MediaInfo/ Calendar/ TaskSwitcher/
   Tiling/          nTiling: a border around the active window, optional tiling
+  Update/          nUpdate: announces a new release and installs it (§6)
   External/        third-party (v8, etc.)
   Notify/          nNotify: Windows notifications as boxes on the desktop
   OSD/             nOSD: volume and brightness on-screen display
@@ -159,10 +160,18 @@ cleared, or uninstalling, deletes the value only if it still names this copy, so
 user picked since is kept. It never overwrites
 `theme-select.rc`, and stops only the LiteStep running from its own folder (`!Quit`
 first, so Explorer's taskbar comes back; kill as a last resort).
+**Update mode** (`/LSUPDATE=1`, what nUpdate runs, silently; since 2026-11-29): LiteStep is
+stopped with `!Quit keepshell` (a session shell keeps its ShellAppRuntime host instead of being
+handed to Explorer), the shell value is never removed, and `DeinitializeSetup` starts LiteStep
+again whatever happened to the install (from the new files, or the old ones if copying failed).
+`package.ps1` also writes `version.txt` into the package (`version=`, and `repo=` from
+`-RepoUrl`) and `dist\SHA256SUMS.txt` (sha256sum format, the zip and the setup), which the
+release publishes with the rest of `dist\`.
 
 `.github\workflows\build.yml` (GitHub Actions, `windows-2022`) builds Release x64 and runs
 that script on every push to `master` and every pull request, keeping the two files as
-an artifact; pushing a tag `v<version>` publishes them as a GitHub release.
+an artifact; pushing a tag `v<version>` publishes them as a GitHub release, and installed
+copies (0.26.6 on) are offered it by nUpdate (§6).
 
 **A clean clone must build.** The working tree here hides missing pieces (old binaries
 in `bin\` are reused): `TagLib` was not in the solution and nobody noticed until a fresh
@@ -176,7 +185,8 @@ menus, and the std-only logic files compiled with g++ or `zig c++`:
 `litestep\ModuleResolver.cpp`, the OSD, launcher and scale logic, and, through the shared
 helper `tools	ests\cxx_logic.py`, `litestep\ThemeWatchLogic.cpp`, `lsapi\PaletteLogic.cpp`,
 `Label\MeterLogic.cpp` and `CalendarLogic.cpp`, `Tiling\TilingLogic.cpp`,
-`Wallpaper\VideoLogic.cpp`, `Notify\HistoryLogic.cpp`, `Label\TilesLogic.cpp`). A clean clone of the branch built
+`Wallpaper\VideoLogic.cpp`, `Notify\HistoryLogic.cpp`, `Label\TilesLogic.cpp`,
+`Update\UpdateLogic.cpp`). A clean clone of the branch built
 (22 binaries) on 2026-11-29, with the new `Tiling` project in the solution. The shell itself
 has none: `.\tools\smoke-test.ps1` drives the running shell through its
 bangs and inspects the resulting windows (modules loaded, notifications — only test boxes: `!NotifyClear test` — window frames,
@@ -1483,6 +1493,58 @@ All are in `modules/` unless noted. Run `git diff` for exact hunks.
     `litestep.exe "!ReloadModule <run folder>\Tiling.dll"` (there is no `!LoadModule` bang), after
     a `!Recycle` that has read its settings from personal.rc. A `LoadModule` line in personal.rc
     would come before the theme's `Core.dll`.
+- **Updates (new module `modules/Update`, `Update.dll`; 2026-11-29):** loaded by both themes
+  right after Notify. Keys, texts and bangs at the top of `Update\ModuleEntry.cpp`.
+  - **What a copy is:** `version.txt` next to litestep.exe (from `package.ps1`). No file = a
+    development copy (the run folder of this machine): never checked by itself, `!UpdateCheck`
+    says so. Only a copy in the folder the installer recorded (HKCU `...\Uninstall\{6F0B3C2E-
+    8D41-4E7A-9C55-2B7A1E4D9F30}_is1`, `InstallLocation`) installs by itself; a zip copy gets
+    "click to open the download page".
+  - **Checking:** a worker thread asks `https://api.github.com/repos/<repo>/releases/latest`
+    (WinHTTP, `Net.cpp`; https only, 20 s timeouts, answers and files bounded in size), 120 s
+    after loading and then every `UpdateCheckHours` (6) from the last check, kept in
+    `HKCU\Software\LiteStepTNG\Update` (`LastCheck`) so recycles do not ask again. The latest
+    endpoint leaves out drafts and pre-releases. The same version is announced again after
+    `UpdateRemindHours` (24; `NotifiedVersion`, `NotifiedAt`). The rules (versions with
+    pre-release order, a strict JSON reader, the checksum list, the stamp, the timing) are
+    `UpdateLogic.cpp`, std-only, `test_update_logic.py`.
+  - **The box** is nNotify's: `!NotifyShow "app" "title" "text" ["command" ["key"]]` (new in
+    Notify; a click runs the command instead of going to an app, an empty command only closes
+    the box, the same key replaces the previous box). nUpdate uses the key `nUpdate`, so
+    "available", "downloading", "failed" follow one another in one box. `!NotifyClear test` also
+    closes these boxes (same made-up id range).
+  - **Installing** (`!UpdateInstall`, the box's click): downloads `SHA256SUMS.txt` and the
+    release's `LiteStepTNG-<version>-x64-setup.exe` into `%TEMP%\LiteStepTNG-update\`, hashing
+    while it writes (BCrypt), and runs the setup only if the hash is the listed one:
+    `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /NOCANCEL /LSUPDATE=1 /LOG=...\setup.log`. The
+    installer's update mode (§2) closes LiteStep with `!Quit keepshell`
+    (`LR_QUIT_KEEPSESSION` in `lsapidefines.h`: `m_bHandShellToExplorer` stays false, `Stop()`
+    only closes its handle to the host), installs and starts LiteStep again, which finds the
+    host (`_FindRunningShellHost`). A release without `SHA256SUMS.txt` (0.26.5 and earlier) is
+    never installed, only offered as a page. The checksums come from the same release, so they
+    catch a broken or swapped download, not a compromised repository (the setup is not signed).
+  - `[LiteStepVersion]` gives the stamp's version, `dev` without one. The menus have *Check for
+    updates* (`TxtCheckUpdates`) under Themes / Scale.
+  - **Checked** (2026-11-29, session shell): `!UpdateCheck` on the development copy (the
+    "development copy" box); with a test `version.txt` saying 0.26.4, against the real GitHub:
+    0.26.5 found and offered as a page (not installed here); `!NotifyShow` replacing by key and
+    a click on a box with no command closing it without running anything;
+    `tools\tests\manual\update-net.ps1` (Net.cpp and UpdateLogic built on their own: the real
+    0.26.5 setup downloaded through GitHub's redirect, its hash equal to `Get-FileHash`, a too
+    small limit and plain http refused); `tools\tests\manual\update-installer.ps1` (the real
+    `.iss` built around a stand-in litestep.exe that logs what it is asked, installed under
+    %TEMP% with no task: the update logged `start / !Quit keepshell / quit / start`, the
+    uninstall `!Quit`, the user's Shell and Run values unchanged; it refuses to run when LiteStep
+    TNG is installed on the account); `!Quit keepshell` on the real session (LiteStep gone in
+    1.3 s, ShellAppRuntime the same process, no explorer.exe, a new litestep took the session
+    with the video wallpaper playing). **Not checked:** a whole update from one published
+    release to the next (the first release with nUpdate is the first that can be updated; the
+    next tag is the real test), the installer's update mode over Explorer, a proxy that needs
+    credentials, GitHub's rate limit (60 unauthenticated requests an hour per address: a check
+    every six hours is far below it).
+  - Testing gotcha: in PowerShell 5 `Start-Process -Wait` also waits for the process's
+    children. The update's setup starts LiteStep as one, so a test that waited with it hung
+    until the stand-in quit; wait on `(Start-Process -PassThru).WaitForExit()`.
 - **StartMenu `.icon=` parsing:** `StartMenu/ModuleEntry.cpp` now parses a leading
   `.icon="file,idx"` token on menu entries (previously only nPopup did), passing the icon to
   Command/Folder items.

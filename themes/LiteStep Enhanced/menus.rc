@@ -54,6 +54,7 @@ include "$LiteStepDir$config\menus\media.rc"
 *Popup "$TxtScale$" Folder
 include "$LiteStepDir$config\menus\scale.rc"
 *Popup ~Folder
+*Popup "$TxtCheckUpdates$" !UpdateCheck
 *Popup ~Folder
 *Popup !Separator
 *Popup .icon="$IconShutdown$" "$TxtShutDown$" !Execute [shutdown.exe /s /t 0]

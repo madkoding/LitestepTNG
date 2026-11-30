@@ -115,21 +115,42 @@ Filename: "{app}\litestep.exe"; WorkingDir: "{app}"; Description: "{cm:RunNow}";
 // Only the copy installed HERE is touched: another LiteStep running from a
 // different folder is none of this installer's business. The check is on the
 // path of the running process, which PowerShell can see and Inno cannot.
+//
+// An update started by LiteStep itself (nUpdate runs this setup with /LSUPDATE=1,
+// silently): LiteStep is asked to quit with "!Quit keepshell", which, when it is
+// the session's shell, leaves the session as it is instead of starting Explorer,
+// and DeinitializeSetup starts LiteStep again whatever happened to the install.
+
+var
+  StoppedForUpdate: Boolean;  // LiteStep was closed by an update: start it again at the end
+
+function IsLsUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:LSUPDATE|0}') = '1';
+end;
+
 procedure StopLiteStep();
 var
   ResultCode: Integer;
-  Executable, Script: String;
+  Executable, Script, QuitBang: String;
 begin
   Executable := ExpandConstant('{app}\litestep.exe');
   if not FileExists(Executable) then
     Exit;
+
+  QuitBang := '!Quit';
+  if IsLsUpdate() then
+  begin
+    QuitBang := '!Quit keepshell';
+    StoppedForUpdate := True;
+  end;
 
   StringChangeEx(Executable, '''', '''''', True);
   Script :=
     '$exe = ''' + Executable + '''; ' +
     '$own = Get-Process litestep -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe }; ' +
     'if ($own) { ' +
-      'Start-Process $exe -ArgumentList ''!Quit''; ' +
+      'Start-Process $exe -ArgumentList ''' + QuitBang + '''; ' +
       '$own | Wait-Process -Timeout 8 -ErrorAction SilentlyContinue; ' +
       '$own | Where-Object { -not $_.HasExited } | Stop-Process -Force -ErrorAction SilentlyContinue ' +
     '}';
@@ -187,11 +208,23 @@ begin
 end;
 
 // Updating with the shell task cleared turns LiteStep back into a program on top of
-// Explorer; a shell value that names another program is left alone.
+// Explorer; a shell value that names another program is left alone. An update from
+// LiteStep (/LSUPDATE=1) never changes that choice.
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and not WizardIsTaskSelected('shell') then
+  if (CurStep = ssPostInstall) and not WizardIsTaskSelected('shell') and not IsLsUpdate() then
     RemoveOwnShell();
+end;
+
+// The end of every setup, finished or not: LiteStep closed for an update starts again
+// (from the new files, or the old ones if copying failed), so the session is never left
+// without it.
+procedure DeinitializeSetup();
+var
+  ResultCode: Integer;
+begin
+  if StoppedForUpdate then
+    Exec(ExpandConstant('{app}\litestep.exe'), '', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, ResultCode);
 end;
 
 procedure InitializeWizard();

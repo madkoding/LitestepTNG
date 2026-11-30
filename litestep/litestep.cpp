@@ -1041,7 +1041,10 @@ LRESULT CLiteStep::InternalWndProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM l
                 {
                     // As the session's shell, quitting hands the session to Explorer
                     // (Stop). On top of Explorer there is nothing to hand over.
-                    m_bHandShellToExplorer = m_bSessionShell;
+                    // "!Quit keepshell" (an update: the installer starts LiteStep again)
+                    // leaves the shell host running for the next LiteStep instead.
+                    m_bHandShellToExplorer = m_bSessionShell &&
+                        !(wParam == LR_QUIT && lParam == LR_QUIT_KEEPSESSION);
                     PostQuitMessage(0);
                 }
                 break;

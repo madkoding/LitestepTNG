@@ -217,13 +217,18 @@ static void BangMinimizeWindows(HWND /* hCaller */, LPCWSTR /* pwzArgs */)
 //
 // BangQuit(HWND hCaller, LPCWSTR pwzArgs)
 //
-static void BangQuit(HWND /* hCaller */, LPCWSTR /* pwzArgs */)
+// "!Quit keepshell": as the session's shell, leave the session as it is (no Explorer); only
+// for whoever starts LiteStep again right after (the installer, when it updates LiteStep).
+static void BangQuit(HWND /* hCaller */, LPCWSTR pwzArgs)
 {
     HWND hLiteStep = GetLitestepWnd();
 
     if (hLiteStep)
     {
-        PostMessage(hLiteStep, LM_RECYCLE, LR_QUIT, 0);
+        wchar_t wzMode[32] = { 0 };
+        GetTokenW(pwzArgs, wzMode, nullptr, FALSE);
+        const LPARAM lMode = (_wcsicmp(wzMode, L"keepshell") == 0) ? LR_QUIT_KEEPSESSION : 0;
+        PostMessage(hLiteStep, LM_RECYCLE, LR_QUIT, lMode);
     }
 }
 

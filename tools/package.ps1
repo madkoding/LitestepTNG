@@ -8,6 +8,8 @@
 #  themes, stages them the way an install looks, and produces in dist\:
 #     LiteStepTNG-<version>-x64.zip          the staged folder, to unpack anywhere
 #     LiteStepTNG-<version>-x64-setup.exe    the installer (needs Inno Setup 6)
+#     SHA256SUMS.txt                         their hashes (nUpdate checks the setup's)
+#  and writes version.txt into the package (version=, repo= from -RepoUrl) for nUpdate.
 #
 #  This file is the single list of what ships (themes: those whose theme.json has
 #  mode overlay); the installer script only packs the staged folder. CI
@@ -99,6 +101,12 @@ $global:LASTEXITCODE = 0
 $selected = ((Get-Content (Join-Path $Stage 'theme-select.rc') -Raw) -replace '(?s).*ThemeName\s+"([^"]*)".*', '$1').Trim()
 if ($Themes -notcontains $selected) { throw "theme-select.rc selects '$selected', which is not packaged." }
 
+# The version stamp: how a packaged copy knows what it is and where its releases are
+# (nUpdate reads it; a copy built from the repo has none and is never updated).
+$stamp = @("version=$Version")
+if ($RepoUrl -match '^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(\.git)?/?$') { $stamp += "repo=$($Matches[1])" }
+[IO.File]::WriteAllLines((Join-Path $Stage 'version.txt'), [string[]]$stamp, (New-Object Text.UTF8Encoding $false))
+
 $count = (Get-ChildItem $Stage -Recurse -File).Count
 Write-Host "Staged $count files ($($binaries.Count) binaries, themes: $($Themes -join ', '))"
 
@@ -136,3 +144,11 @@ if (-not $NoInstaller) {
     if ($LASTEXITCODE -ne 0) { throw "ISCC failed (code $LASTEXITCODE)" }
     Write-Host "Installer: $(Join-Path $Dist "LiteStepTNG-$Version-x64-setup.exe")"
 }
+
+# --- checksums -------------------------------------------------------------------
+# sha256sum format, published with the release: nUpdate installs a downloaded setup only
+# when its hash is the one listed here.
+$sums = Get-ChildItem $Dist -File | Where-Object { $_.Extension -in '.zip', '.exe' } | Sort-Object Name |
+    ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name }
+[IO.File]::WriteAllLines((Join-Path $Dist 'SHA256SUMS.txt'), [string[]]$sums, (New-Object Text.UTF8Encoding $false))
+Write-Host "Checksums: $(Join-Path $Dist 'SHA256SUMS.txt')"

@@ -22,6 +22,9 @@
 //   NotifyHistorySize          how many arrived notifications [NotifyHistory(...)] keeps (20)
 //
 // Bangs: !NotifyTest ["app" ["title" ["text"]]], !NotifyClear [test], !NotifyHistoryClear
+//        !NotifyShow "app" "title" "text" ["command" ["key"]]   a box of LiteStep's own: a click
+//            runs the command (a bang too); a box shown under the same key replaces the last one
+//            (nUpdate uses it: "available", then "downloading", then "failed")
 // Texts: [NotifyHistory('<n>', 'app|title|text|time')], [NotifyCount] (see sHistory below)
 //-------------------------------------------------------------------------------------------------
 #include "../ModuleKit/Scale.hpp"
@@ -252,6 +255,43 @@ static void TestBang(HWND, LPCWSTR args) {
 
 
 /// <summary>
+/// !NotifyShow "app" "title" "text" ["command" ["key"]] -- a box of LiteStep's own (modules use
+/// it to ask something: nUpdate's "a new version, click to install"). A click runs the
+/// command; the X only closes it. A box with the same key is replaced, not stacked.
+/// </summary>
+static void ShowBang(HWND, LPCWSTR args) {
+  WCHAR app[MAX_LINE_LENGTH] = L"", title[MAX_LINE_LENGTH] = L"", body[MAX_LINE_LENGTH] = L"";
+  WCHAR command[MAX_LINE_LENGTH] = L"", key[MAX_LINE_LENGTH] = L"";
+  LPWSTR tokens[] = { app, title, body, command, key };
+  if (LiteStep::CommandTokenize(args, tokens, _countof(tokens), nullptr) < 2) {
+    return;
+  }
+
+  if (*key) {
+    for (auto box = sBoxes.begin(); box != sBoxes.end(); ++box) {
+      if ((*box)->GetData().key == key) {
+        CloseBox(box);
+        break;
+      }
+    }
+  }
+
+  ToastData data = { sNextTestId++ };
+  sNextTestId |= TEST_ID_FLAG;
+  data.app = app;
+  data.title = title;
+  data.body = body;
+  data.command = command;
+  data.key = key;
+  GetSystemTimeAsFileTime(&data.time);
+
+  AddBox(data);
+  Relayout();
+  PlayNotifySound();
+}
+
+
+/// <summary>
 /// !NotifyClear -- closes every box, as if each X had been clicked.
 /// !NotifyClear test -- closes only the boxes made by !NotifyTest, leaving the real
 /// notifications (which a full clear also removes from Windows) alone.
@@ -290,6 +330,7 @@ EXPORT_CDECL(int) initModuleW(HWND parent, HINSTANCE instance, LPCWSTR /* path *
   LoadSettings();
 
   LiteStep::AddBangCommand(L"!NotifyTest", TestBang);
+  LiteStep::AddBangCommand(L"!NotifyShow", ShowBang);
   LiteStep::AddBangCommand(L"!NotifyClear", ClearBang);
   LiteStep::AddBangCommand(L"!NotifyHistoryClear", [] (HWND, LPCWSTR) {
     sHistory.Clear();
@@ -339,10 +380,18 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
   case WM_NOTIFY_ACTIVATE:
     for (auto &box : sBoxes) {
       if (box->GetData().id == (UINT32)wParam) {
-        AppActivation::Activate(box->GetData().appId.c_str());
-        if (sClickDismisses) {
+        // Run the command after the box is gone: it may show another box under the same key,
+        // which would close this one while it is still being looked at here.
+        const std::wstring command = box->GetData().command;
+        if (command.empty()) {
+          AppActivation::Activate(box->GetData().appId.c_str());
+        }
+        if (sClickDismisses || !command.empty()) {
           RemoveBox((UINT32)wParam, true);
           Relayout();
+        }
+        if (!command.empty()) {
+          LiteStep::LSExecute(nullptr, command.c_str(), SW_SHOWNORMAL);
         }
         break;
       }
@@ -406,6 +455,7 @@ LRESULT WINAPI LSMessageHandler(HWND window, UINT message, WPARAM wParam, LPARAM
 /// </summary>
 EXPORT_CDECL(void) quitModule(HINSTANCE /* instance */) {
   LiteStep::RemoveBangCommand(L"!NotifyTest");
+  LiteStep::RemoveBangCommand(L"!NotifyShow");
   LiteStep::RemoveBangCommand(L"!NotifyClear");
   LiteStep::RemoveBangCommand(L"!NotifyHistoryClear");
   nCore::System::UnRegisterDynamicTextFunction(L"NotifyHistory", 2);

@@ -15,6 +15,7 @@
       { "name": "Label", "url": null, "sha256": null },
       { "name": "StartMenu", "url": null, "sha256": null },
       { "name": "Notify", "url": null, "sha256": null },
+      { "name": "Update", "url": null, "sha256": null },
       { "name": "OSD", "url": null, "sha256": null },
       { "name": "Launcher", "url": null, "sha256": null },
       { "name": "Tiling", "url": null, "sha256": null }
